@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   ArrowRight,
   Info,
+  Home,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,92 @@ import { moduleNames } from "./data";
 import { useRole } from "./roles";
 import { useAuth } from "@/lib/auth";
 import { API, type ApiError, type Proveedor } from "@/lib/api";
+import { navigationItems } from "./data";
+
+const DESCRIPCION_MODULO: Readonly<Record<string, string>> = {
+  "/": "Métricas de ventas, cobros e inventario.",
+  "/pos": "Registrar venta rápida.",
+  "/ventas": "Historial de cobros y facturas.",
+  "/cxc": "Saldos pendientes y cobranzas.",
+  "/caja": "Apertura y arqueo.",
+  "/inventario": "Consultar existencias.",
+  "/movimientos": "Entradas, salidas y ajustes de stock.",
+  "/proveedores": "Directorio de proveedores.",
+  "/clientes": "Datos y contactos de tus clientes.",
+  "/visor": "Precios del catálogo.",
+  "/cotizaciones": "Propuestas y seguimiento.",
+  "/reportes": "Ventas, caja e inventario.",
+  "/ganancias": "Ingresos y costos históricos.",
+  "/tasa": "Tasa de cambio de tu empresa.",
+  "/usuarios": "Cuentas y roles de tu equipo.",
+  "/config": "Datos y preferencias de la empresa.",
+  "/fiscal": "Documentos e impresora fiscal.",
+  "/respaldos": "Exporta y recupera tu información.",
+  "/bitacora": "Trazabilidad de las operaciones.",
+  "/pagos-anulados": "Historial de anulaciones.",
+  "/admin": "Administración global de empresas.",
+  "/activaciones": "Solicitudes y pagos reportados.",
+  "/pagos-saas": "Tu suscripción y pagos.",
+};
+
+export function HomePage() {
+  const { empresa } = useAuth();
+  const { role } = useRole();
+  const modulos = navigationItems.filter((item) =>
+    (role.allowedPaths as readonly string[]).includes(item.path),
+  );
+
+  return (
+    <>
+      <section
+        className="inicio-hero"
+        style={{
+          backgroundImage:
+            "linear-gradient(90deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.90) 32%, rgba(255,255,255,0.28) 68%, rgba(255,255,255,0) 100%), url('/branding/fondo.png')",
+        }}
+      >
+        <div className="inicio-hero-content">
+          <img src="/branding/logo.png" alt="WindyTech POS" className="inicio-hero-logo" />
+          <h1>Bienvenido{empresa?.nombre ? ` a ${empresa.nombre}` : ""}</h1>
+          <p>Selecciona un módulo para comenzar tu jornada en GestorPOS.</p>
+        </div>
+      </section>
+
+      <div className="panel-header">
+        <div>
+          <h2>Módulos disponibles</h2>
+          <p>Accesos habilitados para tu rol: {role.label}.</p>
+        </div>
+      </div>
+
+      {modulos.length === 0 ? (
+        <section className="panel settings-content">
+          <Empty
+            title="Sin módulos habilitados"
+            description="El servidor no habilitó módulos para tu rol. Consulta tu perfil para ver tu acceso."
+            icon={Home}
+          />
+        </section>
+      ) : (
+        <div className="report-grid mt-4">
+          {modulos.map((modulo) => (
+            <article key={modulo.path} className="report-card">
+              <modulo.icon />
+              <h3>{modulo.label}</h3>
+              <p>{DESCRIPCION_MODULO[modulo.path] ?? "Accede al módulo desde el panel."}</p>
+              <Button variant="outline" asChild>
+                <Link to={modulo.path}>
+                  Abrir módulo
+                  <ArrowRight />
+                </Link>
+              </Button>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 export function SuppliersPage() {
   const [query, setQuery] = useState("");
