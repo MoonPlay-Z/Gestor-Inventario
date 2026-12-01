@@ -195,6 +195,25 @@ model Cliente {
   @@map("clientes")
 }
 
+model Proveedor {
+  id          String   @id @default(uuid())
+  nombre      String
+  rif         String?
+  contacto   String?
+  telefono   String?
+  email      String?
+  categoria  String   @default("General")
+  notas      String?
+  empresaId  String?
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([empresaId])
+  @@index([nombre])
+  @@map("proveedores")
+}
+
 model Producto {
   id          String  @id @default(uuid())
   sku         String
@@ -463,19 +482,23 @@ model Usuario {
 }
 
 model SolicitudActivacion {
-  id         String   @id @default(uuid())
-  usuarioId  String
-  usuario    Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  plan       String
-  metodoPago String
-  referencia String
-  estado     String   @default("PENDIENTE")
+  id               String   @id @default(uuid())
+  usuarioId        String
+  usuario          Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  plan             String
+  metodoPago       String
+  referencia       String
+  whatsapp         String?
+  nombreEmpresa    String?
+  dias             Int?      // Días adicionales al plan (0-31)
+  imagenComprobante String?
+  estado           String   @default("PENDIENTE")
   // Revisión del Super Admin: notas internas, quién resolvió la solicitud y cuándo.
-  notas       String?
-  revisadoPor String?
-  revisadoEn  DateTime?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  notas            String?
+  revisadoPor      String?
+  revisadoEn       DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@index([usuarioId])
   @@index([estado])

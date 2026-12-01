@@ -9,6 +9,7 @@ const { tasaParaEmpresa, convertirMoneda, monedaBasePorEmpresa, monedaExhibicion
 const { ESTADOS_PAGO } = require('./config/pagos');
 
 const clientesRouter   = require('./routes/clientes');
+const proveedoresRouter = require('./routes/proveedores');
 const productosRouter  = require('./routes/productos');
 const facturasRouter   = require('./routes/facturas');
 const facturasPruebasRouter = require('./routes/facturasPruebas');
@@ -191,6 +192,7 @@ app.use('/api', subscriptionGuard);  // Verifica suscripción activa/trial
 app.use('/api', auditoriaHttp);      // Registra mutaciones y descargas no auditadas explícitamente
 
 app.use('/api/clientes',     clientesRouter);
+app.use('/api/proveedores',  proveedoresRouter);
 app.use('/api/productos',    productosRouter);
 app.use('/api/facturas',     facturasRouter);
 app.use('/api/facturas-pruebas', facturasPruebasRouter);

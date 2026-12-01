@@ -138,6 +138,25 @@ model Cliente {
   @@map("clientes")
 }
 
+model Proveedor {
+  id        String   @id @default(uuid())
+  nombre    String
+  rif       String?
+  contacto  String?
+  telefono  String?
+  email     String?
+  categoria String   @default("General")
+  notas     String?
+  empresaId String?
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([empresaId])
+  @@index([nombre])
+  @@map("proveedores")
+}
+
 model Producto {
   id          String  @id @default(uuid())
   sku         String

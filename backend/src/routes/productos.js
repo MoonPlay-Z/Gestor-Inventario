@@ -1,6 +1,7 @@
 const express = require('express');
 const router  = express.Router();
 const prisma = require('../db/prisma');
+const prismaAuditoria = require('../db/auditoriaDb');
 const { IS_SQLITE } = require('../db/prisma');
 const { Decimal } = require('decimal.js');
 const { createValidationError, createBusinessError } = require('../middleware/errorHandler');
@@ -9,7 +10,7 @@ const { toDecimalSeguro } = require('../utils/decimal');
 const { aUnidadBase } = require('../utils/unidades');
 const { resolverEmpresaRefId } = require('../utils/empresaContext');
 const { tasaParaEmpresa, convertirAMoneda, monedaBasePorEmpresa, monedaExhibicionPorEmpresa } = require('../utils/tasaAPI');
-const { paginate } = require('../utils/pagination');
+const { paginate, paginatedResponse } = require('../utils/pagination');
 const { containsInsensitive, extraerTerminosBusqueda } = require('../utils/textSearch');
 const { registrar: registrarBitacora, contexto: contextoBitacora } = require('../services/bitacora');
 
@@ -748,6 +749,91 @@ router.get('/categorias', async (req, res, next) => {
       orderBy: { categoria: 'asc' },
     });
     res.json(filas.map(f => f.categoria).filter(Boolean));
+  } catch (err) { next(err); }
+});
+
+// GET /api/productos/movimientos — Historial de movimientos de stock.
+// Se construye a partir de la bitácora: salidas por ventas emitidas/anuladas
+// y ajustes manuales de stock (categoria INVENTARIO / modulo productos).
+function parsearJsonAuditoria(valor) {
+  if (!valor) return null;
+  try { return JSON.parse(valor); } catch { return valor; }
+}
+
+function movimientosDesdeFilas(filas) {
+  const movimientos = [];
+  for (const f of filas) {
+    const datosNuevos = parsearJsonAuditoria(f.datosNuevos);
+    const datosAnteriores = parsearJsonAuditoria(f.datosAnteriores);
+    const base = {
+      id: f.id,
+      categoria: f.categoria,
+      accion: f.accion,
+      modulo: f.modulo,
+      entidad: f.entidad,
+      entidadId: f.entidadId,
+      usuarioId: f.usuarioId,
+      usuarioNombre: f.usuarioNombre,
+      usuarioRol: f.usuarioRol,
+      descripcion: f.descripcion,
+      monto: f.monto,
+      fecha: f.creadoEn,
+    };
+    const numeroFactura = datosNuevos?.numeroFactura;
+    const items = Array.isArray(datosNuevos?.items) ? datosNuevos.items : [];
+    if ((f.modulo === 'facturas') && (f.accion === 'VENTA_EMITIDA' || f.accion === 'VENTA_ANULADA')) {
+      const tipo = f.accion === 'VENTA_EMITIDA' ? 'SALIDA' : 'ENTRADA';
+      const movimientosAfectados = items.length > 0
+        ? items.map((item) => ({ ...base, tipo, tipoAfectacion: f.accion === 'VENTA_EMITIDA' ? 'VENTA' : 'DEVOLUCION', referencia: numeroFactura ? `#${numeroFactura}` : null, productoId: item.productoId ?? f.entidadId ?? null, productoNombre: item.descripcionHistorica ?? null, cantidad: item.cantidad != null ? Number(item.cantidad) : null, unidadMedida: item.unidadMedida ?? null }))
+        : [{ ...base, tipo, tipoAfectacion: f.accion === 'VENTA_EMITIDA' ? 'VENTA' : 'DEVOLUCION', referencia: numeroFactura ? `#${numeroFactura}` : null, productoId: f.entidadId ?? null, productoNombre: null, cantidad: null, unidadMedida: null }];
+      for (const m of movimientosAfectados) movimientos.push(m);
+    } else if ((f.modulo === 'productos') && (f.accion === 'PRODUCTO_STOCK_MODIFICADO')) {
+      const operacion = String(datosNuevos?.operacion || 'set').toLowerCase();
+      const tipo = operacion === 'add' ? 'ENTRADA' : operacion === 'sub' ? 'SALIDA' : 'AJUSTE';
+      movimientos.push({
+        ...base,
+        tipo,
+        tipoAfectacion: operacion === 'add' ? 'ENTRADA' : operacion === 'sub' ? 'SALIDA' : 'AJUSTE',
+        referencia: null,
+        productoId: f.entidadId ?? null,
+        productoNombre: null,
+        cantidad: datosNuevos?.cantidad != null ? Number(datosNuevos.cantidad) : null,
+        unidadMedida: datosNuevos?.unidadMedida ?? null,
+        stockAnterior: datosAnteriores?.stockActual != null ? Number(datosAnteriores.stockActual) : null,
+        stockNuevo: datosNuevos?.stockActual != null ? Number(datosNuevos.stockActual) : null,
+      });
+    }
+  }
+  return movimientos;
+}
+
+// GET /api/productos/movimientos — Historial de movimientos de stock de la empresa.
+router.get('/movimientos', async (req, res, next) => {
+  try {
+    if (!prismaAuditoria) return res.status(503).json({ error: 'La bitácora no está configurada' });
+    const { skip, take, page, limit } = paginate(req.query);
+    const tipoFiltro = String(req.query.tipo || '').toUpperCase();
+    const ids = [...new Set([req.user.empresaRefId, req.user.id, req.user.empresaId].filter(Boolean))];
+    const where = {
+      empresaId: { in: ids },
+      categoria: { in: ['VENTAS', 'INVENTARIO'] },
+      modulo: { in: ['facturas', 'productos'] },
+    };
+    const total = await prismaAuditoria.bitacora.count({ where });
+    const filas = await prismaAuditoria.bitacora.findMany({
+      where,
+      orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+      ...(tipoFiltro ? {} : { take: skip + take + 1 }),
+      select: {
+        id: true, empresaId: true, usuarioId: true, usuarioNombre: true, usuarioRol: true,
+        categoria: true, modulo: true, accion: true, entidad: true, entidadId: true,
+        descripcion: true, datosAnteriores: true, datosNuevos: true, monto: true, creadoEn: true,
+      },
+    });
+    const movimientos = movimientosDesdeFilas(filas)
+      .filter((m) => !tipoFiltro || m.tipo === tipoFiltro)
+      .slice(skip, skip + take);
+    res.json(paginatedResponse(movimientos, tipoFiltro ? movimientos.length : total, page, limit));
   } catch (err) { next(err); }
 });
 
