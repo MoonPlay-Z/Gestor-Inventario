@@ -1097,6 +1097,12 @@ select {
   width: 100%;
   max-width: 410px;
 }
+.auth-brand-logo {
+  display: block;
+  width: 170px;
+  max-width: 70%;
+  margin: 0 auto 12px;
+}
 .auth-content .brand {
   justify-content: center;
   padding: 0 0 38px;

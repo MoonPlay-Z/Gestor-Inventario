@@ -1960,6 +1960,7 @@ export function AuthPage({
   return (
     <div className="auth-page">
       <div className="auth-content">
+        <img src="/branding/logo2.png" alt="WindyTech POS" className="auth-brand-logo" />
         <Brand />
         <h1>
           {expired ? "Suscripción pendiente" : register ? "Crea tu cuenta" : "Bienvenido de nuevo"}
