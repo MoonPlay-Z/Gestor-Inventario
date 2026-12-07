@@ -8,8 +8,11 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import netlify from "@netlify/vite-plugin-tanstack-start";
 
 export default defineConfig({
+  plugins: [netlify()],
+  nitro: false,
   // Proxy de desarrollo: el frontend (TanStack Start) en :5173 → backend (Express) en :3010.
   vite: {
     server: {

@@ -91,6 +91,19 @@ El frontend se ejecuta en `http://localhost:5173`. La configuración de ejemplo
 usa el backend en `3010`; si eliges otro puerto, configura `PORT` en
 `backend/.env` y `BACKEND_PORT` para que el proxy del frontend coincida.
 
+## Despliegue en Netlify
+
+Conecta el repositorio de GitHub y configura `main` como rama de producción.
+[`netlify.toml`](netlify.toml) define el directorio base `frontend`, el comando
+`npm run build`, el directorio publicado `dist/client` y Node.js `22.12.0`.
+El plugin oficial de TanStack Start genera la función SSR; no añadas un fallback
+SPA que redirija todas las rutas a `index.html`.
+
+El proxy `/api/*` de `netlify.toml` apunta al backend de Render. Si cambia la URL
+del backend, actualiza el destino de esa regla. Para usar `windytech.store`,
+añádelo en **Site configuration → Domain management → Add a domain** y configura
+los registros DNS que Netlify indique.
+
 ## Comandos
 
 Desde la raíz del repositorio:
