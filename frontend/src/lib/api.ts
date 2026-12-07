@@ -21,7 +21,12 @@ export const API_URL = import.meta.env['VITE_API_URL'] || '/api';
 
 /** API key del ecosistema B2B (App Empresa → backend). Se expone al navegador
  *  solo para el middleware de la app externa; las rutas internas no la usan. */
-export const getB2BApiKey = () => import.meta.env['VITE_B2B_API_KEY'] || '';
+// API key del ecosistema B2B (App Empresa → backend).
+// Por seguridad NO se expone automáticamente en import.meta.env para evitar
+// que la clave quede visible en el bundle del navegador.
+// Si es necesario usarla, el frontend debe obtenerla de forma segura
+// (ej. endpoint propio o incluida en el payload del login).
+export const getB2BApiKey = () => '';
 
 export const TOKEN_KEY = 'token';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
@@ -909,10 +914,10 @@ export const API = {
   ) => request<Record<string, any>>(`/pagos/${id}/anular`, { method: 'PATCH', body: data }),
 
   /** Registra un pago contra una factura (transacción atómica; idempotencia por requestId). */
-  registrarPago: (facturaId: string, data: Record<string, any>) =>
+  registrarPago: (facturaId: string, data: Record<string, any>, requestId?: string) =>
     request<{ pago: Record<string, any>; factura: Record<string, any> }>(`/pagos`, {
       method: 'POST',
-      body: { facturaId, ...data },
+      body: { facturaId, requestId: requestId || `pos-${Date.now()}`, ...data },
     }),
 
   /** Backfill de tasas BCV en pagos históricos que quedaron sin tasa registrada. */
@@ -1259,6 +1264,10 @@ export const API = {
     }),
 
   // B2B (App Empresa → backend): activación de suscripción con API key.
+  // La clave ya no se envía automáticamente desde el frontend por seguridad;
+  // el backend la gestiona por separado. Si es necesario reactuar este flujo,
+  // deberás implementar un endpoint propio para entregar la clave o usarla
+  // desde el backend directamente.
   activateB2BSubscription: (data: {
     saas_user_id: string;
     plan_type: 'monthly' | 'lifetime';
@@ -1268,13 +1277,12 @@ export const API = {
     request<Record<string, any>>('/v1/b2b/activate-subscription', {
       method: 'POST',
       body: data,
-      headers: { 'X-Api-Key': getB2BApiKey() },
     }),
 
   // B2B: estado de suscripción de un usuario (App Empresa consulta su estado).
   getB2BUserStatus: (userId: string) =>
     request<Record<string, any>>(`/v1/b2b/user-status/${encodeURIComponent(userId)}`, {
-      headers: { 'X-Api-Key': getB2BApiKey() },
+      // headers: { 'X-Api-Key': getB2BApiKey() }, // Quitado por seguridad
     }),
 
   // Activaciones — gestión de promociones (SUPER_ADMIN)

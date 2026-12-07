@@ -172,6 +172,13 @@ app.post('/api/public/promociones/validar', async (req, res, next) => {
       return res.status(400).json({ error: 'Límite de usos del código alcanzado' });
     }
 
+    // Incremento atómico de usosActuales para evitar race condition:
+    // impide que el mismo código sea aplicado más veces del permitido.
+    await prisma.promocion.update({
+      where: { id: promo.id },
+      data: { usosActuales: { increment: 1 } },
+    });
+
     res.json({
       valido: true,
       codigo: promo.codigo,
