@@ -44,10 +44,20 @@ export type AuditLog = $Result.DefaultSelection<Prisma.$AuditLogPayload>
  */
 export type Cliente = $Result.DefaultSelection<Prisma.$ClientePayload>
 /**
+ * Model Proveedor
+ * 
+ */
+export type Proveedor = $Result.DefaultSelection<Prisma.$ProveedorPayload>
+/**
  * Model Producto
  * 
  */
 export type Producto = $Result.DefaultSelection<Prisma.$ProductoPayload>
+/**
+ * Model ProductoProveedor
+ * 
+ */
+export type ProductoProveedor = $Result.DefaultSelection<Prisma.$ProductoProveedorPayload>
 /**
  * Model Factura
  * 
@@ -298,6 +308,16 @@ export class PrismaClient<
   get cliente(): Prisma.ClienteDelegate<ExtArgs>;
 
   /**
+   * `prisma.proveedor`: Exposes CRUD operations for the **Proveedor** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more Proveedors
+    * const proveedors = await prisma.proveedor.findMany()
+    * ```
+    */
+  get proveedor(): Prisma.ProveedorDelegate<ExtArgs>;
+
+  /**
    * `prisma.producto`: Exposes CRUD operations for the **Producto** model.
     * Example usage:
     * ```ts
@@ -306,6 +326,16 @@ export class PrismaClient<
     * ```
     */
   get producto(): Prisma.ProductoDelegate<ExtArgs>;
+
+  /**
+   * `prisma.productoProveedor`: Exposes CRUD operations for the **ProductoProveedor** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ProductoProveedors
+    * const productoProveedors = await prisma.productoProveedor.findMany()
+    * ```
+    */
+  get productoProveedor(): Prisma.ProductoProveedorDelegate<ExtArgs>;
 
   /**
    * `prisma.factura`: Exposes CRUD operations for the **Factura** model.
@@ -883,7 +913,9 @@ export namespace Prisma {
     RolPermiso: 'RolPermiso',
     AuditLog: 'AuditLog',
     Cliente: 'Cliente',
+    Proveedor: 'Proveedor',
     Producto: 'Producto',
+    ProductoProveedor: 'ProductoProveedor',
     Factura: 'Factura',
     ItemFactura: 'ItemFactura',
     Pago: 'Pago',
@@ -912,7 +944,7 @@ export namespace Prisma {
 
   export type TypeMap<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, ClientOptions = {}> = {
     meta: {
-      modelProps: "empresa" | "rol" | "permiso" | "rolPermiso" | "auditLog" | "cliente" | "producto" | "factura" | "itemFactura" | "pago" | "correlativo" | "cierreCaja" | "cotizacion" | "itemCotizacion" | "usuario" | "solicitudActivacion" | "noticia" | "promocion" | "cuentaPorCobrar" | "gestionCobranza"
+      modelProps: "empresa" | "rol" | "permiso" | "rolPermiso" | "auditLog" | "cliente" | "proveedor" | "producto" | "productoProveedor" | "factura" | "itemFactura" | "pago" | "correlativo" | "cierreCaja" | "cotizacion" | "itemCotizacion" | "usuario" | "solicitudActivacion" | "noticia" | "promocion" | "cuentaPorCobrar" | "gestionCobranza"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -1336,6 +1368,76 @@ export namespace Prisma {
           }
         }
       }
+      Proveedor: {
+        payload: Prisma.$ProveedorPayload<ExtArgs>
+        fields: Prisma.ProveedorFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ProveedorFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ProveedorFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>
+          }
+          findFirst: {
+            args: Prisma.ProveedorFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ProveedorFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>
+          }
+          findMany: {
+            args: Prisma.ProveedorFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>[]
+          }
+          create: {
+            args: Prisma.ProveedorCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>
+          }
+          createMany: {
+            args: Prisma.ProveedorCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ProveedorCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>[]
+          }
+          delete: {
+            args: Prisma.ProveedorDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>
+          }
+          update: {
+            args: Prisma.ProveedorUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>
+          }
+          deleteMany: {
+            args: Prisma.ProveedorDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ProveedorUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.ProveedorUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProveedorPayload>
+          }
+          aggregate: {
+            args: Prisma.ProveedorAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateProveedor>
+          }
+          groupBy: {
+            args: Prisma.ProveedorGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ProveedorGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ProveedorCountArgs<ExtArgs>
+            result: $Utils.Optional<ProveedorCountAggregateOutputType> | number
+          }
+        }
+      }
       Producto: {
         payload: Prisma.$ProductoPayload<ExtArgs>
         fields: Prisma.ProductoFieldRefs
@@ -1403,6 +1505,76 @@ export namespace Prisma {
           count: {
             args: Prisma.ProductoCountArgs<ExtArgs>
             result: $Utils.Optional<ProductoCountAggregateOutputType> | number
+          }
+        }
+      }
+      ProductoProveedor: {
+        payload: Prisma.$ProductoProveedorPayload<ExtArgs>
+        fields: Prisma.ProductoProveedorFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ProductoProveedorFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ProductoProveedorFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>
+          }
+          findFirst: {
+            args: Prisma.ProductoProveedorFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ProductoProveedorFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>
+          }
+          findMany: {
+            args: Prisma.ProductoProveedorFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>[]
+          }
+          create: {
+            args: Prisma.ProductoProveedorCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>
+          }
+          createMany: {
+            args: Prisma.ProductoProveedorCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ProductoProveedorCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>[]
+          }
+          delete: {
+            args: Prisma.ProductoProveedorDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>
+          }
+          update: {
+            args: Prisma.ProductoProveedorUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>
+          }
+          deleteMany: {
+            args: Prisma.ProductoProveedorDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ProductoProveedorUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.ProductoProveedorUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ProductoProveedorPayload>
+          }
+          aggregate: {
+            args: Prisma.ProductoProveedorAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateProductoProveedor>
+          }
+          groupBy: {
+            args: Prisma.ProductoProveedorGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ProductoProveedorGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ProductoProveedorCountArgs<ExtArgs>
+            result: $Utils.Optional<ProductoProveedorCountAggregateOutputType> | number
           }
         }
       }
@@ -2678,17 +2850,50 @@ export namespace Prisma {
 
 
   /**
+   * Count Type ProveedorCountOutputType
+   */
+
+  export type ProveedorCountOutputType = {
+    productos: number
+  }
+
+  export type ProveedorCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    productos?: boolean | ProveedorCountOutputTypeCountProductosArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * ProveedorCountOutputType without action
+   */
+  export type ProveedorCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProveedorCountOutputType
+     */
+    select?: ProveedorCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * ProveedorCountOutputType without action
+   */
+  export type ProveedorCountOutputTypeCountProductosArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ProductoProveedorWhereInput
+  }
+
+
+  /**
    * Count Type ProductoCountOutputType
    */
 
   export type ProductoCountOutputType = {
     itemsFactura: number
     itemsCotizacion: number
+    proveedores: number
   }
 
   export type ProductoCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     itemsFactura?: boolean | ProductoCountOutputTypeCountItemsFacturaArgs
     itemsCotizacion?: boolean | ProductoCountOutputTypeCountItemsCotizacionArgs
+    proveedores?: boolean | ProductoCountOutputTypeCountProveedoresArgs
   }
 
   // Custom InputTypes
@@ -2714,6 +2919,13 @@ export namespace Prisma {
    */
   export type ProductoCountOutputTypeCountItemsCotizacionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: ItemCotizacionWhereInput
+  }
+
+  /**
+   * ProductoCountOutputType without action
+   */
+  export type ProductoCountOutputTypeCountProveedoresArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ProductoProveedorWhereInput
   }
 
 
@@ -9190,6 +9402,1036 @@ export namespace Prisma {
 
 
   /**
+   * Model Proveedor
+   */
+
+  export type AggregateProveedor = {
+    _count: ProveedorCountAggregateOutputType | null
+    _min: ProveedorMinAggregateOutputType | null
+    _max: ProveedorMaxAggregateOutputType | null
+  }
+
+  export type ProveedorMinAggregateOutputType = {
+    id: string | null
+    nombre: string | null
+    rif: string | null
+    contacto: string | null
+    telefono: string | null
+    email: string | null
+    categoria: string | null
+    notas: string | null
+    empresaId: string | null
+    activo: boolean | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProveedorMaxAggregateOutputType = {
+    id: string | null
+    nombre: string | null
+    rif: string | null
+    contacto: string | null
+    telefono: string | null
+    email: string | null
+    categoria: string | null
+    notas: string | null
+    empresaId: string | null
+    activo: boolean | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProveedorCountAggregateOutputType = {
+    id: number
+    nombre: number
+    rif: number
+    contacto: number
+    telefono: number
+    email: number
+    categoria: number
+    notas: number
+    empresaId: number
+    activo: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ProveedorMinAggregateInputType = {
+    id?: true
+    nombre?: true
+    rif?: true
+    contacto?: true
+    telefono?: true
+    email?: true
+    categoria?: true
+    notas?: true
+    empresaId?: true
+    activo?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProveedorMaxAggregateInputType = {
+    id?: true
+    nombre?: true
+    rif?: true
+    contacto?: true
+    telefono?: true
+    email?: true
+    categoria?: true
+    notas?: true
+    empresaId?: true
+    activo?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProveedorCountAggregateInputType = {
+    id?: true
+    nombre?: true
+    rif?: true
+    contacto?: true
+    telefono?: true
+    email?: true
+    categoria?: true
+    notas?: true
+    empresaId?: true
+    activo?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ProveedorAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which Proveedor to aggregate.
+     */
+    where?: ProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of Proveedors to fetch.
+     */
+    orderBy?: ProveedorOrderByWithRelationInput | ProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` Proveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` Proveedors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned Proveedors
+    **/
+    _count?: true | ProveedorCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ProveedorMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ProveedorMaxAggregateInputType
+  }
+
+  export type GetProveedorAggregateType<T extends ProveedorAggregateArgs> = {
+        [P in keyof T & keyof AggregateProveedor]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateProveedor[P]>
+      : GetScalarType<T[P], AggregateProveedor[P]>
+  }
+
+
+
+
+  export type ProveedorGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ProveedorWhereInput
+    orderBy?: ProveedorOrderByWithAggregationInput | ProveedorOrderByWithAggregationInput[]
+    by: ProveedorScalarFieldEnum[] | ProveedorScalarFieldEnum
+    having?: ProveedorScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ProveedorCountAggregateInputType | true
+    _min?: ProveedorMinAggregateInputType
+    _max?: ProveedorMaxAggregateInputType
+  }
+
+  export type ProveedorGroupByOutputType = {
+    id: string
+    nombre: string
+    rif: string | null
+    contacto: string | null
+    telefono: string | null
+    email: string | null
+    categoria: string
+    notas: string | null
+    empresaId: string | null
+    activo: boolean
+    createdAt: Date
+    updatedAt: Date
+    _count: ProveedorCountAggregateOutputType | null
+    _min: ProveedorMinAggregateOutputType | null
+    _max: ProveedorMaxAggregateOutputType | null
+  }
+
+  type GetProveedorGroupByPayload<T extends ProveedorGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ProveedorGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ProveedorGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ProveedorGroupByOutputType[P]>
+            : GetScalarType<T[P], ProveedorGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ProveedorSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    nombre?: boolean
+    rif?: boolean
+    contacto?: boolean
+    telefono?: boolean
+    email?: boolean
+    categoria?: boolean
+    notas?: boolean
+    empresaId?: boolean
+    activo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    productos?: boolean | Proveedor$productosArgs<ExtArgs>
+    _count?: boolean | ProveedorCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["proveedor"]>
+
+  export type ProveedorSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    nombre?: boolean
+    rif?: boolean
+    contacto?: boolean
+    telefono?: boolean
+    email?: boolean
+    categoria?: boolean
+    notas?: boolean
+    empresaId?: boolean
+    activo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["proveedor"]>
+
+  export type ProveedorSelectScalar = {
+    id?: boolean
+    nombre?: boolean
+    rif?: boolean
+    contacto?: boolean
+    telefono?: boolean
+    email?: boolean
+    categoria?: boolean
+    notas?: boolean
+    empresaId?: boolean
+    activo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ProveedorInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    productos?: boolean | Proveedor$productosArgs<ExtArgs>
+    _count?: boolean | ProveedorCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type ProveedorIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $ProveedorPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "Proveedor"
+    objects: {
+      productos: Prisma.$ProductoProveedorPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      nombre: string
+      rif: string | null
+      contacto: string | null
+      telefono: string | null
+      email: string | null
+      categoria: string
+      notas: string | null
+      empresaId: string | null
+      activo: boolean
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["proveedor"]>
+    composites: {}
+  }
+
+  type ProveedorGetPayload<S extends boolean | null | undefined | ProveedorDefaultArgs> = $Result.GetResult<Prisma.$ProveedorPayload, S>
+
+  type ProveedorCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<ProveedorFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: ProveedorCountAggregateInputType | true
+    }
+
+  export interface ProveedorDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['Proveedor'], meta: { name: 'Proveedor' } }
+    /**
+     * Find zero or one Proveedor that matches the filter.
+     * @param {ProveedorFindUniqueArgs} args - Arguments to find a Proveedor
+     * @example
+     * // Get one Proveedor
+     * const proveedor = await prisma.proveedor.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ProveedorFindUniqueArgs>(args: SelectSubset<T, ProveedorFindUniqueArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one Proveedor that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {ProveedorFindUniqueOrThrowArgs} args - Arguments to find a Proveedor
+     * @example
+     * // Get one Proveedor
+     * const proveedor = await prisma.proveedor.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ProveedorFindUniqueOrThrowArgs>(args: SelectSubset<T, ProveedorFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first Proveedor that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorFindFirstArgs} args - Arguments to find a Proveedor
+     * @example
+     * // Get one Proveedor
+     * const proveedor = await prisma.proveedor.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ProveedorFindFirstArgs>(args?: SelectSubset<T, ProveedorFindFirstArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first Proveedor that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorFindFirstOrThrowArgs} args - Arguments to find a Proveedor
+     * @example
+     * // Get one Proveedor
+     * const proveedor = await prisma.proveedor.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ProveedorFindFirstOrThrowArgs>(args?: SelectSubset<T, ProveedorFindFirstOrThrowArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more Proveedors that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all Proveedors
+     * const proveedors = await prisma.proveedor.findMany()
+     * 
+     * // Get first 10 Proveedors
+     * const proveedors = await prisma.proveedor.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const proveedorWithIdOnly = await prisma.proveedor.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ProveedorFindManyArgs>(args?: SelectSubset<T, ProveedorFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a Proveedor.
+     * @param {ProveedorCreateArgs} args - Arguments to create a Proveedor.
+     * @example
+     * // Create one Proveedor
+     * const Proveedor = await prisma.proveedor.create({
+     *   data: {
+     *     // ... data to create a Proveedor
+     *   }
+     * })
+     * 
+     */
+    create<T extends ProveedorCreateArgs>(args: SelectSubset<T, ProveedorCreateArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many Proveedors.
+     * @param {ProveedorCreateManyArgs} args - Arguments to create many Proveedors.
+     * @example
+     * // Create many Proveedors
+     * const proveedor = await prisma.proveedor.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ProveedorCreateManyArgs>(args?: SelectSubset<T, ProveedorCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many Proveedors and returns the data saved in the database.
+     * @param {ProveedorCreateManyAndReturnArgs} args - Arguments to create many Proveedors.
+     * @example
+     * // Create many Proveedors
+     * const proveedor = await prisma.proveedor.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many Proveedors and only return the `id`
+     * const proveedorWithIdOnly = await prisma.proveedor.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ProveedorCreateManyAndReturnArgs>(args?: SelectSubset<T, ProveedorCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a Proveedor.
+     * @param {ProveedorDeleteArgs} args - Arguments to delete one Proveedor.
+     * @example
+     * // Delete one Proveedor
+     * const Proveedor = await prisma.proveedor.delete({
+     *   where: {
+     *     // ... filter to delete one Proveedor
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ProveedorDeleteArgs>(args: SelectSubset<T, ProveedorDeleteArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one Proveedor.
+     * @param {ProveedorUpdateArgs} args - Arguments to update one Proveedor.
+     * @example
+     * // Update one Proveedor
+     * const proveedor = await prisma.proveedor.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ProveedorUpdateArgs>(args: SelectSubset<T, ProveedorUpdateArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more Proveedors.
+     * @param {ProveedorDeleteManyArgs} args - Arguments to filter Proveedors to delete.
+     * @example
+     * // Delete a few Proveedors
+     * const { count } = await prisma.proveedor.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ProveedorDeleteManyArgs>(args?: SelectSubset<T, ProveedorDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more Proveedors.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many Proveedors
+     * const proveedor = await prisma.proveedor.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ProveedorUpdateManyArgs>(args: SelectSubset<T, ProveedorUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one Proveedor.
+     * @param {ProveedorUpsertArgs} args - Arguments to update or create a Proveedor.
+     * @example
+     * // Update or create a Proveedor
+     * const proveedor = await prisma.proveedor.upsert({
+     *   create: {
+     *     // ... data to create a Proveedor
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the Proveedor we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ProveedorUpsertArgs>(args: SelectSubset<T, ProveedorUpsertArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of Proveedors.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorCountArgs} args - Arguments to filter Proveedors to count.
+     * @example
+     * // Count the number of Proveedors
+     * const count = await prisma.proveedor.count({
+     *   where: {
+     *     // ... the filter for the Proveedors we want to count
+     *   }
+     * })
+    **/
+    count<T extends ProveedorCountArgs>(
+      args?: Subset<T, ProveedorCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ProveedorCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a Proveedor.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ProveedorAggregateArgs>(args: Subset<T, ProveedorAggregateArgs>): Prisma.PrismaPromise<GetProveedorAggregateType<T>>
+
+    /**
+     * Group by Proveedor.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProveedorGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ProveedorGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ProveedorGroupByArgs['orderBy'] }
+        : { orderBy?: ProveedorGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ProveedorGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetProveedorGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the Proveedor model
+   */
+  readonly fields: ProveedorFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for Proveedor.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ProveedorClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    productos<T extends Proveedor$productosArgs<ExtArgs> = {}>(args?: Subset<T, Proveedor$productosArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findMany"> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the Proveedor model
+   */ 
+  interface ProveedorFieldRefs {
+    readonly id: FieldRef<"Proveedor", 'String'>
+    readonly nombre: FieldRef<"Proveedor", 'String'>
+    readonly rif: FieldRef<"Proveedor", 'String'>
+    readonly contacto: FieldRef<"Proveedor", 'String'>
+    readonly telefono: FieldRef<"Proveedor", 'String'>
+    readonly email: FieldRef<"Proveedor", 'String'>
+    readonly categoria: FieldRef<"Proveedor", 'String'>
+    readonly notas: FieldRef<"Proveedor", 'String'>
+    readonly empresaId: FieldRef<"Proveedor", 'String'>
+    readonly activo: FieldRef<"Proveedor", 'Boolean'>
+    readonly createdAt: FieldRef<"Proveedor", 'DateTime'>
+    readonly updatedAt: FieldRef<"Proveedor", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * Proveedor findUnique
+   */
+  export type ProveedorFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which Proveedor to fetch.
+     */
+    where: ProveedorWhereUniqueInput
+  }
+
+  /**
+   * Proveedor findUniqueOrThrow
+   */
+  export type ProveedorFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which Proveedor to fetch.
+     */
+    where: ProveedorWhereUniqueInput
+  }
+
+  /**
+   * Proveedor findFirst
+   */
+  export type ProveedorFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which Proveedor to fetch.
+     */
+    where?: ProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of Proveedors to fetch.
+     */
+    orderBy?: ProveedorOrderByWithRelationInput | ProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for Proveedors.
+     */
+    cursor?: ProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` Proveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` Proveedors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of Proveedors.
+     */
+    distinct?: ProveedorScalarFieldEnum | ProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * Proveedor findFirstOrThrow
+   */
+  export type ProveedorFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which Proveedor to fetch.
+     */
+    where?: ProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of Proveedors to fetch.
+     */
+    orderBy?: ProveedorOrderByWithRelationInput | ProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for Proveedors.
+     */
+    cursor?: ProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` Proveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` Proveedors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of Proveedors.
+     */
+    distinct?: ProveedorScalarFieldEnum | ProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * Proveedor findMany
+   */
+  export type ProveedorFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which Proveedors to fetch.
+     */
+    where?: ProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of Proveedors to fetch.
+     */
+    orderBy?: ProveedorOrderByWithRelationInput | ProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing Proveedors.
+     */
+    cursor?: ProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` Proveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` Proveedors.
+     */
+    skip?: number
+    distinct?: ProveedorScalarFieldEnum | ProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * Proveedor create
+   */
+  export type ProveedorCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * The data needed to create a Proveedor.
+     */
+    data: XOR<ProveedorCreateInput, ProveedorUncheckedCreateInput>
+  }
+
+  /**
+   * Proveedor createMany
+   */
+  export type ProveedorCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many Proveedors.
+     */
+    data: ProveedorCreateManyInput | ProveedorCreateManyInput[]
+  }
+
+  /**
+   * Proveedor createManyAndReturn
+   */
+  export type ProveedorCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many Proveedors.
+     */
+    data: ProveedorCreateManyInput | ProveedorCreateManyInput[]
+  }
+
+  /**
+   * Proveedor update
+   */
+  export type ProveedorUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * The data needed to update a Proveedor.
+     */
+    data: XOR<ProveedorUpdateInput, ProveedorUncheckedUpdateInput>
+    /**
+     * Choose, which Proveedor to update.
+     */
+    where: ProveedorWhereUniqueInput
+  }
+
+  /**
+   * Proveedor updateMany
+   */
+  export type ProveedorUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update Proveedors.
+     */
+    data: XOR<ProveedorUpdateManyMutationInput, ProveedorUncheckedUpdateManyInput>
+    /**
+     * Filter which Proveedors to update
+     */
+    where?: ProveedorWhereInput
+  }
+
+  /**
+   * Proveedor upsert
+   */
+  export type ProveedorUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * The filter to search for the Proveedor to update in case it exists.
+     */
+    where: ProveedorWhereUniqueInput
+    /**
+     * In case the Proveedor found by the `where` argument doesn't exist, create a new Proveedor with this data.
+     */
+    create: XOR<ProveedorCreateInput, ProveedorUncheckedCreateInput>
+    /**
+     * In case the Proveedor was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ProveedorUpdateInput, ProveedorUncheckedUpdateInput>
+  }
+
+  /**
+   * Proveedor delete
+   */
+  export type ProveedorDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+    /**
+     * Filter which Proveedor to delete.
+     */
+    where: ProveedorWhereUniqueInput
+  }
+
+  /**
+   * Proveedor deleteMany
+   */
+  export type ProveedorDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which Proveedors to delete
+     */
+    where?: ProveedorWhereInput
+  }
+
+  /**
+   * Proveedor.productos
+   */
+  export type Proveedor$productosArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    where?: ProductoProveedorWhereInput
+    orderBy?: ProductoProveedorOrderByWithRelationInput | ProductoProveedorOrderByWithRelationInput[]
+    cursor?: ProductoProveedorWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ProductoProveedorScalarFieldEnum | ProductoProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * Proveedor without action
+   */
+  export type ProveedorDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the Proveedor
+     */
+    select?: ProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProveedorInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Model Producto
    */
 
@@ -9526,6 +10768,7 @@ export namespace Prisma {
     empresa?: boolean | UsuarioDefaultArgs<ExtArgs>
     itemsFactura?: boolean | Producto$itemsFacturaArgs<ExtArgs>
     itemsCotizacion?: boolean | Producto$itemsCotizacionArgs<ExtArgs>
+    proveedores?: boolean | Producto$proveedoresArgs<ExtArgs>
     _count?: boolean | ProductoCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["producto"]>
 
@@ -9578,6 +10821,7 @@ export namespace Prisma {
     empresa?: boolean | UsuarioDefaultArgs<ExtArgs>
     itemsFactura?: boolean | Producto$itemsFacturaArgs<ExtArgs>
     itemsCotizacion?: boolean | Producto$itemsCotizacionArgs<ExtArgs>
+    proveedores?: boolean | Producto$proveedoresArgs<ExtArgs>
     _count?: boolean | ProductoCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type ProductoIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -9590,6 +10834,7 @@ export namespace Prisma {
       empresa: Prisma.$UsuarioPayload<ExtArgs>
       itemsFactura: Prisma.$ItemFacturaPayload<ExtArgs>[]
       itemsCotizacion: Prisma.$ItemCotizacionPayload<ExtArgs>[]
+      proveedores: Prisma.$ProductoProveedorPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -9978,6 +11223,7 @@ export namespace Prisma {
     empresa<T extends UsuarioDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UsuarioDefaultArgs<ExtArgs>>): Prisma__UsuarioClient<$Result.GetResult<Prisma.$UsuarioPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
     itemsFactura<T extends Producto$itemsFacturaArgs<ExtArgs> = {}>(args?: Subset<T, Producto$itemsFacturaArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ItemFacturaPayload<ExtArgs>, T, "findMany"> | Null>
     itemsCotizacion<T extends Producto$itemsCotizacionArgs<ExtArgs> = {}>(args?: Subset<T, Producto$itemsCotizacionArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ItemCotizacionPayload<ExtArgs>, T, "findMany"> | Null>
+    proveedores<T extends Producto$proveedoresArgs<ExtArgs> = {}>(args?: Subset<T, Producto$proveedoresArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findMany"> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -10382,6 +11628,26 @@ export namespace Prisma {
   }
 
   /**
+   * Producto.proveedores
+   */
+  export type Producto$proveedoresArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    where?: ProductoProveedorWhereInput
+    orderBy?: ProductoProveedorOrderByWithRelationInput | ProductoProveedorOrderByWithRelationInput[]
+    cursor?: ProductoProveedorWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ProductoProveedorScalarFieldEnum | ProductoProveedorScalarFieldEnum[]
+  }
+
+  /**
    * Producto without action
    */
   export type ProductoDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -10393,6 +11659,1105 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: ProductoInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ProductoProveedor
+   */
+
+  export type AggregateProductoProveedor = {
+    _count: ProductoProveedorCountAggregateOutputType | null
+    _avg: ProductoProveedorAvgAggregateOutputType | null
+    _sum: ProductoProveedorSumAggregateOutputType | null
+    _min: ProductoProveedorMinAggregateOutputType | null
+    _max: ProductoProveedorMaxAggregateOutputType | null
+  }
+
+  export type ProductoProveedorAvgAggregateOutputType = {
+    costoUnitario: number | null
+    factorConversion: number | null
+    tiempoEntregaDias: number | null
+  }
+
+  export type ProductoProveedorSumAggregateOutputType = {
+    costoUnitario: number | null
+    factorConversion: number | null
+    tiempoEntregaDias: number | null
+  }
+
+  export type ProductoProveedorMinAggregateOutputType = {
+    id: string | null
+    empresaId: string | null
+    productoId: string | null
+    proveedorId: string | null
+    skuProveedor: string | null
+    costoUnitario: number | null
+    moneda: string | null
+    unidadCompra: string | null
+    factorConversion: number | null
+    esPrincipal: boolean | null
+    tiempoEntregaDias: number | null
+    notas: string | null
+    ultimaActualizacion: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProductoProveedorMaxAggregateOutputType = {
+    id: string | null
+    empresaId: string | null
+    productoId: string | null
+    proveedorId: string | null
+    skuProveedor: string | null
+    costoUnitario: number | null
+    moneda: string | null
+    unidadCompra: string | null
+    factorConversion: number | null
+    esPrincipal: boolean | null
+    tiempoEntregaDias: number | null
+    notas: string | null
+    ultimaActualizacion: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type ProductoProveedorCountAggregateOutputType = {
+    id: number
+    empresaId: number
+    productoId: number
+    proveedorId: number
+    skuProveedor: number
+    costoUnitario: number
+    moneda: number
+    unidadCompra: number
+    factorConversion: number
+    esPrincipal: number
+    tiempoEntregaDias: number
+    notas: number
+    ultimaActualizacion: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type ProductoProveedorAvgAggregateInputType = {
+    costoUnitario?: true
+    factorConversion?: true
+    tiempoEntregaDias?: true
+  }
+
+  export type ProductoProveedorSumAggregateInputType = {
+    costoUnitario?: true
+    factorConversion?: true
+    tiempoEntregaDias?: true
+  }
+
+  export type ProductoProveedorMinAggregateInputType = {
+    id?: true
+    empresaId?: true
+    productoId?: true
+    proveedorId?: true
+    skuProveedor?: true
+    costoUnitario?: true
+    moneda?: true
+    unidadCompra?: true
+    factorConversion?: true
+    esPrincipal?: true
+    tiempoEntregaDias?: true
+    notas?: true
+    ultimaActualizacion?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProductoProveedorMaxAggregateInputType = {
+    id?: true
+    empresaId?: true
+    productoId?: true
+    proveedorId?: true
+    skuProveedor?: true
+    costoUnitario?: true
+    moneda?: true
+    unidadCompra?: true
+    factorConversion?: true
+    esPrincipal?: true
+    tiempoEntregaDias?: true
+    notas?: true
+    ultimaActualizacion?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type ProductoProveedorCountAggregateInputType = {
+    id?: true
+    empresaId?: true
+    productoId?: true
+    proveedorId?: true
+    skuProveedor?: true
+    costoUnitario?: true
+    moneda?: true
+    unidadCompra?: true
+    factorConversion?: true
+    esPrincipal?: true
+    tiempoEntregaDias?: true
+    notas?: true
+    ultimaActualizacion?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type ProductoProveedorAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ProductoProveedor to aggregate.
+     */
+    where?: ProductoProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductoProveedors to fetch.
+     */
+    orderBy?: ProductoProveedorOrderByWithRelationInput | ProductoProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ProductoProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductoProveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductoProveedors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ProductoProveedors
+    **/
+    _count?: true | ProductoProveedorCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: ProductoProveedorAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: ProductoProveedorSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ProductoProveedorMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ProductoProveedorMaxAggregateInputType
+  }
+
+  export type GetProductoProveedorAggregateType<T extends ProductoProveedorAggregateArgs> = {
+        [P in keyof T & keyof AggregateProductoProveedor]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateProductoProveedor[P]>
+      : GetScalarType<T[P], AggregateProductoProveedor[P]>
+  }
+
+
+
+
+  export type ProductoProveedorGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ProductoProveedorWhereInput
+    orderBy?: ProductoProveedorOrderByWithAggregationInput | ProductoProveedorOrderByWithAggregationInput[]
+    by: ProductoProveedorScalarFieldEnum[] | ProductoProveedorScalarFieldEnum
+    having?: ProductoProveedorScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ProductoProveedorCountAggregateInputType | true
+    _avg?: ProductoProveedorAvgAggregateInputType
+    _sum?: ProductoProveedorSumAggregateInputType
+    _min?: ProductoProveedorMinAggregateInputType
+    _max?: ProductoProveedorMaxAggregateInputType
+  }
+
+  export type ProductoProveedorGroupByOutputType = {
+    id: string
+    empresaId: string
+    productoId: string
+    proveedorId: string
+    skuProveedor: string | null
+    costoUnitario: number
+    moneda: string
+    unidadCompra: string
+    factorConversion: number
+    esPrincipal: boolean
+    tiempoEntregaDias: number | null
+    notas: string | null
+    ultimaActualizacion: Date
+    createdAt: Date
+    updatedAt: Date
+    _count: ProductoProveedorCountAggregateOutputType | null
+    _avg: ProductoProveedorAvgAggregateOutputType | null
+    _sum: ProductoProveedorSumAggregateOutputType | null
+    _min: ProductoProveedorMinAggregateOutputType | null
+    _max: ProductoProveedorMaxAggregateOutputType | null
+  }
+
+  type GetProductoProveedorGroupByPayload<T extends ProductoProveedorGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ProductoProveedorGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ProductoProveedorGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ProductoProveedorGroupByOutputType[P]>
+            : GetScalarType<T[P], ProductoProveedorGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ProductoProveedorSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    empresaId?: boolean
+    productoId?: boolean
+    proveedorId?: boolean
+    skuProveedor?: boolean
+    costoUnitario?: boolean
+    moneda?: boolean
+    unidadCompra?: boolean
+    factorConversion?: boolean
+    esPrincipal?: boolean
+    tiempoEntregaDias?: boolean
+    notas?: boolean
+    ultimaActualizacion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    producto?: boolean | ProductoDefaultArgs<ExtArgs>
+    proveedor?: boolean | ProveedorDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["productoProveedor"]>
+
+  export type ProductoProveedorSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    empresaId?: boolean
+    productoId?: boolean
+    proveedorId?: boolean
+    skuProveedor?: boolean
+    costoUnitario?: boolean
+    moneda?: boolean
+    unidadCompra?: boolean
+    factorConversion?: boolean
+    esPrincipal?: boolean
+    tiempoEntregaDias?: boolean
+    notas?: boolean
+    ultimaActualizacion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    producto?: boolean | ProductoDefaultArgs<ExtArgs>
+    proveedor?: boolean | ProveedorDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["productoProveedor"]>
+
+  export type ProductoProveedorSelectScalar = {
+    id?: boolean
+    empresaId?: boolean
+    productoId?: boolean
+    proveedorId?: boolean
+    skuProveedor?: boolean
+    costoUnitario?: boolean
+    moneda?: boolean
+    unidadCompra?: boolean
+    factorConversion?: boolean
+    esPrincipal?: boolean
+    tiempoEntregaDias?: boolean
+    notas?: boolean
+    ultimaActualizacion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type ProductoProveedorInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    producto?: boolean | ProductoDefaultArgs<ExtArgs>
+    proveedor?: boolean | ProveedorDefaultArgs<ExtArgs>
+  }
+  export type ProductoProveedorIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    producto?: boolean | ProductoDefaultArgs<ExtArgs>
+    proveedor?: boolean | ProveedorDefaultArgs<ExtArgs>
+  }
+
+  export type $ProductoProveedorPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ProductoProveedor"
+    objects: {
+      producto: Prisma.$ProductoPayload<ExtArgs>
+      proveedor: Prisma.$ProveedorPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      empresaId: string
+      productoId: string
+      proveedorId: string
+      skuProveedor: string | null
+      costoUnitario: number
+      moneda: string
+      unidadCompra: string
+      factorConversion: number
+      esPrincipal: boolean
+      tiempoEntregaDias: number | null
+      notas: string | null
+      ultimaActualizacion: Date
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["productoProveedor"]>
+    composites: {}
+  }
+
+  type ProductoProveedorGetPayload<S extends boolean | null | undefined | ProductoProveedorDefaultArgs> = $Result.GetResult<Prisma.$ProductoProveedorPayload, S>
+
+  type ProductoProveedorCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = 
+    Omit<ProductoProveedorFindManyArgs, 'select' | 'include' | 'distinct'> & {
+      select?: ProductoProveedorCountAggregateInputType | true
+    }
+
+  export interface ProductoProveedorDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ProductoProveedor'], meta: { name: 'ProductoProveedor' } }
+    /**
+     * Find zero or one ProductoProveedor that matches the filter.
+     * @param {ProductoProveedorFindUniqueArgs} args - Arguments to find a ProductoProveedor
+     * @example
+     * // Get one ProductoProveedor
+     * const productoProveedor = await prisma.productoProveedor.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ProductoProveedorFindUniqueArgs>(args: SelectSubset<T, ProductoProveedorFindUniqueArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findUnique"> | null, null, ExtArgs>
+
+    /**
+     * Find one ProductoProveedor that matches the filter or throw an error with `error.code='P2025'` 
+     * if no matches were found.
+     * @param {ProductoProveedorFindUniqueOrThrowArgs} args - Arguments to find a ProductoProveedor
+     * @example
+     * // Get one ProductoProveedor
+     * const productoProveedor = await prisma.productoProveedor.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ProductoProveedorFindUniqueOrThrowArgs>(args: SelectSubset<T, ProductoProveedorFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findUniqueOrThrow">, never, ExtArgs>
+
+    /**
+     * Find the first ProductoProveedor that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorFindFirstArgs} args - Arguments to find a ProductoProveedor
+     * @example
+     * // Get one ProductoProveedor
+     * const productoProveedor = await prisma.productoProveedor.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ProductoProveedorFindFirstArgs>(args?: SelectSubset<T, ProductoProveedorFindFirstArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findFirst"> | null, null, ExtArgs>
+
+    /**
+     * Find the first ProductoProveedor that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorFindFirstOrThrowArgs} args - Arguments to find a ProductoProveedor
+     * @example
+     * // Get one ProductoProveedor
+     * const productoProveedor = await prisma.productoProveedor.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ProductoProveedorFindFirstOrThrowArgs>(args?: SelectSubset<T, ProductoProveedorFindFirstOrThrowArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findFirstOrThrow">, never, ExtArgs>
+
+    /**
+     * Find zero or more ProductoProveedors that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ProductoProveedors
+     * const productoProveedors = await prisma.productoProveedor.findMany()
+     * 
+     * // Get first 10 ProductoProveedors
+     * const productoProveedors = await prisma.productoProveedor.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const productoProveedorWithIdOnly = await prisma.productoProveedor.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ProductoProveedorFindManyArgs>(args?: SelectSubset<T, ProductoProveedorFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "findMany">>
+
+    /**
+     * Create a ProductoProveedor.
+     * @param {ProductoProveedorCreateArgs} args - Arguments to create a ProductoProveedor.
+     * @example
+     * // Create one ProductoProveedor
+     * const ProductoProveedor = await prisma.productoProveedor.create({
+     *   data: {
+     *     // ... data to create a ProductoProveedor
+     *   }
+     * })
+     * 
+     */
+    create<T extends ProductoProveedorCreateArgs>(args: SelectSubset<T, ProductoProveedorCreateArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "create">, never, ExtArgs>
+
+    /**
+     * Create many ProductoProveedors.
+     * @param {ProductoProveedorCreateManyArgs} args - Arguments to create many ProductoProveedors.
+     * @example
+     * // Create many ProductoProveedors
+     * const productoProveedor = await prisma.productoProveedor.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ProductoProveedorCreateManyArgs>(args?: SelectSubset<T, ProductoProveedorCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ProductoProveedors and returns the data saved in the database.
+     * @param {ProductoProveedorCreateManyAndReturnArgs} args - Arguments to create many ProductoProveedors.
+     * @example
+     * // Create many ProductoProveedors
+     * const productoProveedor = await prisma.productoProveedor.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ProductoProveedors and only return the `id`
+     * const productoProveedorWithIdOnly = await prisma.productoProveedor.createManyAndReturn({ 
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ProductoProveedorCreateManyAndReturnArgs>(args?: SelectSubset<T, ProductoProveedorCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "createManyAndReturn">>
+
+    /**
+     * Delete a ProductoProveedor.
+     * @param {ProductoProveedorDeleteArgs} args - Arguments to delete one ProductoProveedor.
+     * @example
+     * // Delete one ProductoProveedor
+     * const ProductoProveedor = await prisma.productoProveedor.delete({
+     *   where: {
+     *     // ... filter to delete one ProductoProveedor
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ProductoProveedorDeleteArgs>(args: SelectSubset<T, ProductoProveedorDeleteArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "delete">, never, ExtArgs>
+
+    /**
+     * Update one ProductoProveedor.
+     * @param {ProductoProveedorUpdateArgs} args - Arguments to update one ProductoProveedor.
+     * @example
+     * // Update one ProductoProveedor
+     * const productoProveedor = await prisma.productoProveedor.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ProductoProveedorUpdateArgs>(args: SelectSubset<T, ProductoProveedorUpdateArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "update">, never, ExtArgs>
+
+    /**
+     * Delete zero or more ProductoProveedors.
+     * @param {ProductoProveedorDeleteManyArgs} args - Arguments to filter ProductoProveedors to delete.
+     * @example
+     * // Delete a few ProductoProveedors
+     * const { count } = await prisma.productoProveedor.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ProductoProveedorDeleteManyArgs>(args?: SelectSubset<T, ProductoProveedorDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ProductoProveedors.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ProductoProveedors
+     * const productoProveedor = await prisma.productoProveedor.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ProductoProveedorUpdateManyArgs>(args: SelectSubset<T, ProductoProveedorUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one ProductoProveedor.
+     * @param {ProductoProveedorUpsertArgs} args - Arguments to update or create a ProductoProveedor.
+     * @example
+     * // Update or create a ProductoProveedor
+     * const productoProveedor = await prisma.productoProveedor.upsert({
+     *   create: {
+     *     // ... data to create a ProductoProveedor
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ProductoProveedor we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ProductoProveedorUpsertArgs>(args: SelectSubset<T, ProductoProveedorUpsertArgs<ExtArgs>>): Prisma__ProductoProveedorClient<$Result.GetResult<Prisma.$ProductoProveedorPayload<ExtArgs>, T, "upsert">, never, ExtArgs>
+
+
+    /**
+     * Count the number of ProductoProveedors.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorCountArgs} args - Arguments to filter ProductoProveedors to count.
+     * @example
+     * // Count the number of ProductoProveedors
+     * const count = await prisma.productoProveedor.count({
+     *   where: {
+     *     // ... the filter for the ProductoProveedors we want to count
+     *   }
+     * })
+    **/
+    count<T extends ProductoProveedorCountArgs>(
+      args?: Subset<T, ProductoProveedorCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ProductoProveedorCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ProductoProveedor.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ProductoProveedorAggregateArgs>(args: Subset<T, ProductoProveedorAggregateArgs>): Prisma.PrismaPromise<GetProductoProveedorAggregateType<T>>
+
+    /**
+     * Group by ProductoProveedor.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ProductoProveedorGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ProductoProveedorGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ProductoProveedorGroupByArgs['orderBy'] }
+        : { orderBy?: ProductoProveedorGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ProductoProveedorGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetProductoProveedorGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ProductoProveedor model
+   */
+  readonly fields: ProductoProveedorFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ProductoProveedor.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ProductoProveedorClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    producto<T extends ProductoDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ProductoDefaultArgs<ExtArgs>>): Prisma__ProductoClient<$Result.GetResult<Prisma.$ProductoPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    proveedor<T extends ProveedorDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ProveedorDefaultArgs<ExtArgs>>): Prisma__ProveedorClient<$Result.GetResult<Prisma.$ProveedorPayload<ExtArgs>, T, "findUniqueOrThrow"> | Null, Null, ExtArgs>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ProductoProveedor model
+   */ 
+  interface ProductoProveedorFieldRefs {
+    readonly id: FieldRef<"ProductoProveedor", 'String'>
+    readonly empresaId: FieldRef<"ProductoProveedor", 'String'>
+    readonly productoId: FieldRef<"ProductoProveedor", 'String'>
+    readonly proveedorId: FieldRef<"ProductoProveedor", 'String'>
+    readonly skuProveedor: FieldRef<"ProductoProveedor", 'String'>
+    readonly costoUnitario: FieldRef<"ProductoProveedor", 'Float'>
+    readonly moneda: FieldRef<"ProductoProveedor", 'String'>
+    readonly unidadCompra: FieldRef<"ProductoProveedor", 'String'>
+    readonly factorConversion: FieldRef<"ProductoProveedor", 'Float'>
+    readonly esPrincipal: FieldRef<"ProductoProveedor", 'Boolean'>
+    readonly tiempoEntregaDias: FieldRef<"ProductoProveedor", 'Int'>
+    readonly notas: FieldRef<"ProductoProveedor", 'String'>
+    readonly ultimaActualizacion: FieldRef<"ProductoProveedor", 'DateTime'>
+    readonly createdAt: FieldRef<"ProductoProveedor", 'DateTime'>
+    readonly updatedAt: FieldRef<"ProductoProveedor", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ProductoProveedor findUnique
+   */
+  export type ProductoProveedorFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which ProductoProveedor to fetch.
+     */
+    where: ProductoProveedorWhereUniqueInput
+  }
+
+  /**
+   * ProductoProveedor findUniqueOrThrow
+   */
+  export type ProductoProveedorFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which ProductoProveedor to fetch.
+     */
+    where: ProductoProveedorWhereUniqueInput
+  }
+
+  /**
+   * ProductoProveedor findFirst
+   */
+  export type ProductoProveedorFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which ProductoProveedor to fetch.
+     */
+    where?: ProductoProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductoProveedors to fetch.
+     */
+    orderBy?: ProductoProveedorOrderByWithRelationInput | ProductoProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ProductoProveedors.
+     */
+    cursor?: ProductoProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductoProveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductoProveedors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ProductoProveedors.
+     */
+    distinct?: ProductoProveedorScalarFieldEnum | ProductoProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * ProductoProveedor findFirstOrThrow
+   */
+  export type ProductoProveedorFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which ProductoProveedor to fetch.
+     */
+    where?: ProductoProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductoProveedors to fetch.
+     */
+    orderBy?: ProductoProveedorOrderByWithRelationInput | ProductoProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ProductoProveedors.
+     */
+    cursor?: ProductoProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductoProveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductoProveedors.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ProductoProveedors.
+     */
+    distinct?: ProductoProveedorScalarFieldEnum | ProductoProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * ProductoProveedor findMany
+   */
+  export type ProductoProveedorFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * Filter, which ProductoProveedors to fetch.
+     */
+    where?: ProductoProveedorWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ProductoProveedors to fetch.
+     */
+    orderBy?: ProductoProveedorOrderByWithRelationInput | ProductoProveedorOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ProductoProveedors.
+     */
+    cursor?: ProductoProveedorWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ProductoProveedors from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ProductoProveedors.
+     */
+    skip?: number
+    distinct?: ProductoProveedorScalarFieldEnum | ProductoProveedorScalarFieldEnum[]
+  }
+
+  /**
+   * ProductoProveedor create
+   */
+  export type ProductoProveedorCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ProductoProveedor.
+     */
+    data: XOR<ProductoProveedorCreateInput, ProductoProveedorUncheckedCreateInput>
+  }
+
+  /**
+   * ProductoProveedor createMany
+   */
+  export type ProductoProveedorCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ProductoProveedors.
+     */
+    data: ProductoProveedorCreateManyInput | ProductoProveedorCreateManyInput[]
+  }
+
+  /**
+   * ProductoProveedor createManyAndReturn
+   */
+  export type ProductoProveedorCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * The data used to create many ProductoProveedors.
+     */
+    data: ProductoProveedorCreateManyInput | ProductoProveedorCreateManyInput[]
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ProductoProveedor update
+   */
+  export type ProductoProveedorUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ProductoProveedor.
+     */
+    data: XOR<ProductoProveedorUpdateInput, ProductoProveedorUncheckedUpdateInput>
+    /**
+     * Choose, which ProductoProveedor to update.
+     */
+    where: ProductoProveedorWhereUniqueInput
+  }
+
+  /**
+   * ProductoProveedor updateMany
+   */
+  export type ProductoProveedorUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ProductoProveedors.
+     */
+    data: XOR<ProductoProveedorUpdateManyMutationInput, ProductoProveedorUncheckedUpdateManyInput>
+    /**
+     * Filter which ProductoProveedors to update
+     */
+    where?: ProductoProveedorWhereInput
+  }
+
+  /**
+   * ProductoProveedor upsert
+   */
+  export type ProductoProveedorUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ProductoProveedor to update in case it exists.
+     */
+    where: ProductoProveedorWhereUniqueInput
+    /**
+     * In case the ProductoProveedor found by the `where` argument doesn't exist, create a new ProductoProveedor with this data.
+     */
+    create: XOR<ProductoProveedorCreateInput, ProductoProveedorUncheckedCreateInput>
+    /**
+     * In case the ProductoProveedor was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ProductoProveedorUpdateInput, ProductoProveedorUncheckedUpdateInput>
+  }
+
+  /**
+   * ProductoProveedor delete
+   */
+  export type ProductoProveedorDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
+    /**
+     * Filter which ProductoProveedor to delete.
+     */
+    where: ProductoProveedorWhereUniqueInput
+  }
+
+  /**
+   * ProductoProveedor deleteMany
+   */
+  export type ProductoProveedorDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ProductoProveedors to delete
+     */
+    where?: ProductoProveedorWhereInput
+  }
+
+  /**
+   * ProductoProveedor without action
+   */
+  export type ProductoProveedorDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ProductoProveedor
+     */
+    select?: ProductoProveedorSelect<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ProductoProveedorInclude<ExtArgs> | null
   }
 
 
@@ -24964,6 +27329,24 @@ export namespace Prisma {
   export type ClienteScalarFieldEnum = (typeof ClienteScalarFieldEnum)[keyof typeof ClienteScalarFieldEnum]
 
 
+  export const ProveedorScalarFieldEnum: {
+    id: 'id',
+    nombre: 'nombre',
+    rif: 'rif',
+    contacto: 'contacto',
+    telefono: 'telefono',
+    email: 'email',
+    categoria: 'categoria',
+    notas: 'notas',
+    empresaId: 'empresaId',
+    activo: 'activo',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ProveedorScalarFieldEnum = (typeof ProveedorScalarFieldEnum)[keyof typeof ProveedorScalarFieldEnum]
+
+
   export const ProductoScalarFieldEnum: {
     id: 'id',
     sku: 'sku',
@@ -24987,6 +27370,27 @@ export namespace Prisma {
   };
 
   export type ProductoScalarFieldEnum = (typeof ProductoScalarFieldEnum)[keyof typeof ProductoScalarFieldEnum]
+
+
+  export const ProductoProveedorScalarFieldEnum: {
+    id: 'id',
+    empresaId: 'empresaId',
+    productoId: 'productoId',
+    proveedorId: 'proveedorId',
+    skuProveedor: 'skuProveedor',
+    costoUnitario: 'costoUnitario',
+    moneda: 'moneda',
+    unidadCompra: 'unidadCompra',
+    factorConversion: 'factorConversion',
+    esPrincipal: 'esPrincipal',
+    tiempoEntregaDias: 'tiempoEntregaDias',
+    notas: 'notas',
+    ultimaActualizacion: 'ultimaActualizacion',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type ProductoProveedorScalarFieldEnum = (typeof ProductoProveedorScalarFieldEnum)[keyof typeof ProductoProveedorScalarFieldEnum]
 
 
   export const FacturaScalarFieldEnum: {
@@ -25789,6 +28193,96 @@ export namespace Prisma {
     updatedAt?: DateTimeWithAggregatesFilter<"Cliente"> | Date | string
   }
 
+  export type ProveedorWhereInput = {
+    AND?: ProveedorWhereInput | ProveedorWhereInput[]
+    OR?: ProveedorWhereInput[]
+    NOT?: ProveedorWhereInput | ProveedorWhereInput[]
+    id?: StringFilter<"Proveedor"> | string
+    nombre?: StringFilter<"Proveedor"> | string
+    rif?: StringNullableFilter<"Proveedor"> | string | null
+    contacto?: StringNullableFilter<"Proveedor"> | string | null
+    telefono?: StringNullableFilter<"Proveedor"> | string | null
+    email?: StringNullableFilter<"Proveedor"> | string | null
+    categoria?: StringFilter<"Proveedor"> | string
+    notas?: StringNullableFilter<"Proveedor"> | string | null
+    empresaId?: StringNullableFilter<"Proveedor"> | string | null
+    activo?: BoolFilter<"Proveedor"> | boolean
+    createdAt?: DateTimeFilter<"Proveedor"> | Date | string
+    updatedAt?: DateTimeFilter<"Proveedor"> | Date | string
+    productos?: ProductoProveedorListRelationFilter
+  }
+
+  export type ProveedorOrderByWithRelationInput = {
+    id?: SortOrder
+    nombre?: SortOrder
+    rif?: SortOrderInput | SortOrder
+    contacto?: SortOrderInput | SortOrder
+    telefono?: SortOrderInput | SortOrder
+    email?: SortOrderInput | SortOrder
+    categoria?: SortOrder
+    notas?: SortOrderInput | SortOrder
+    empresaId?: SortOrderInput | SortOrder
+    activo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    productos?: ProductoProveedorOrderByRelationAggregateInput
+  }
+
+  export type ProveedorWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ProveedorWhereInput | ProveedorWhereInput[]
+    OR?: ProveedorWhereInput[]
+    NOT?: ProveedorWhereInput | ProveedorWhereInput[]
+    nombre?: StringFilter<"Proveedor"> | string
+    rif?: StringNullableFilter<"Proveedor"> | string | null
+    contacto?: StringNullableFilter<"Proveedor"> | string | null
+    telefono?: StringNullableFilter<"Proveedor"> | string | null
+    email?: StringNullableFilter<"Proveedor"> | string | null
+    categoria?: StringFilter<"Proveedor"> | string
+    notas?: StringNullableFilter<"Proveedor"> | string | null
+    empresaId?: StringNullableFilter<"Proveedor"> | string | null
+    activo?: BoolFilter<"Proveedor"> | boolean
+    createdAt?: DateTimeFilter<"Proveedor"> | Date | string
+    updatedAt?: DateTimeFilter<"Proveedor"> | Date | string
+    productos?: ProductoProveedorListRelationFilter
+  }, "id">
+
+  export type ProveedorOrderByWithAggregationInput = {
+    id?: SortOrder
+    nombre?: SortOrder
+    rif?: SortOrderInput | SortOrder
+    contacto?: SortOrderInput | SortOrder
+    telefono?: SortOrderInput | SortOrder
+    email?: SortOrderInput | SortOrder
+    categoria?: SortOrder
+    notas?: SortOrderInput | SortOrder
+    empresaId?: SortOrderInput | SortOrder
+    activo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ProveedorCountOrderByAggregateInput
+    _max?: ProveedorMaxOrderByAggregateInput
+    _min?: ProveedorMinOrderByAggregateInput
+  }
+
+  export type ProveedorScalarWhereWithAggregatesInput = {
+    AND?: ProveedorScalarWhereWithAggregatesInput | ProveedorScalarWhereWithAggregatesInput[]
+    OR?: ProveedorScalarWhereWithAggregatesInput[]
+    NOT?: ProveedorScalarWhereWithAggregatesInput | ProveedorScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"Proveedor"> | string
+    nombre?: StringWithAggregatesFilter<"Proveedor"> | string
+    rif?: StringNullableWithAggregatesFilter<"Proveedor"> | string | null
+    contacto?: StringNullableWithAggregatesFilter<"Proveedor"> | string | null
+    telefono?: StringNullableWithAggregatesFilter<"Proveedor"> | string | null
+    email?: StringNullableWithAggregatesFilter<"Proveedor"> | string | null
+    categoria?: StringWithAggregatesFilter<"Proveedor"> | string
+    notas?: StringNullableWithAggregatesFilter<"Proveedor"> | string | null
+    empresaId?: StringNullableWithAggregatesFilter<"Proveedor"> | string | null
+    activo?: BoolWithAggregatesFilter<"Proveedor"> | boolean
+    createdAt?: DateTimeWithAggregatesFilter<"Proveedor"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"Proveedor"> | Date | string
+  }
+
   export type ProductoWhereInput = {
     AND?: ProductoWhereInput | ProductoWhereInput[]
     OR?: ProductoWhereInput[]
@@ -25815,6 +28309,7 @@ export namespace Prisma {
     empresa?: XOR<UsuarioRelationFilter, UsuarioWhereInput>
     itemsFactura?: ItemFacturaListRelationFilter
     itemsCotizacion?: ItemCotizacionListRelationFilter
+    proveedores?: ProductoProveedorListRelationFilter
   }
 
   export type ProductoOrderByWithRelationInput = {
@@ -25840,6 +28335,7 @@ export namespace Prisma {
     empresa?: UsuarioOrderByWithRelationInput
     itemsFactura?: ItemFacturaOrderByRelationAggregateInput
     itemsCotizacion?: ItemCotizacionOrderByRelationAggregateInput
+    proveedores?: ProductoProveedorOrderByRelationAggregateInput
   }
 
   export type ProductoWhereUniqueInput = Prisma.AtLeast<{
@@ -25869,6 +28365,7 @@ export namespace Prisma {
     empresa?: XOR<UsuarioRelationFilter, UsuarioWhereInput>
     itemsFactura?: ItemFacturaListRelationFilter
     itemsCotizacion?: ItemCotizacionListRelationFilter
+    proveedores?: ProductoProveedorListRelationFilter
   }, "id" | "empresaId_sku">
 
   export type ProductoOrderByWithAggregationInput = {
@@ -25921,6 +28418,117 @@ export namespace Prisma {
     empresaId?: StringWithAggregatesFilter<"Producto"> | string
     createdAt?: DateTimeWithAggregatesFilter<"Producto"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Producto"> | Date | string
+  }
+
+  export type ProductoProveedorWhereInput = {
+    AND?: ProductoProveedorWhereInput | ProductoProveedorWhereInput[]
+    OR?: ProductoProveedorWhereInput[]
+    NOT?: ProductoProveedorWhereInput | ProductoProveedorWhereInput[]
+    id?: StringFilter<"ProductoProveedor"> | string
+    empresaId?: StringFilter<"ProductoProveedor"> | string
+    productoId?: StringFilter<"ProductoProveedor"> | string
+    proveedorId?: StringFilter<"ProductoProveedor"> | string
+    skuProveedor?: StringNullableFilter<"ProductoProveedor"> | string | null
+    costoUnitario?: FloatFilter<"ProductoProveedor"> | number
+    moneda?: StringFilter<"ProductoProveedor"> | string
+    unidadCompra?: StringFilter<"ProductoProveedor"> | string
+    factorConversion?: FloatFilter<"ProductoProveedor"> | number
+    esPrincipal?: BoolFilter<"ProductoProveedor"> | boolean
+    tiempoEntregaDias?: IntNullableFilter<"ProductoProveedor"> | number | null
+    notas?: StringNullableFilter<"ProductoProveedor"> | string | null
+    ultimaActualizacion?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    createdAt?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    producto?: XOR<ProductoRelationFilter, ProductoWhereInput>
+    proveedor?: XOR<ProveedorRelationFilter, ProveedorWhereInput>
+  }
+
+  export type ProductoProveedorOrderByWithRelationInput = {
+    id?: SortOrder
+    empresaId?: SortOrder
+    productoId?: SortOrder
+    proveedorId?: SortOrder
+    skuProveedor?: SortOrderInput | SortOrder
+    costoUnitario?: SortOrder
+    moneda?: SortOrder
+    unidadCompra?: SortOrder
+    factorConversion?: SortOrder
+    esPrincipal?: SortOrder
+    tiempoEntregaDias?: SortOrderInput | SortOrder
+    notas?: SortOrderInput | SortOrder
+    ultimaActualizacion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    producto?: ProductoOrderByWithRelationInput
+    proveedor?: ProveedorOrderByWithRelationInput
+  }
+
+  export type ProductoProveedorWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    productoId_proveedorId?: ProductoProveedorProductoIdProveedorIdCompoundUniqueInput
+    AND?: ProductoProveedorWhereInput | ProductoProveedorWhereInput[]
+    OR?: ProductoProveedorWhereInput[]
+    NOT?: ProductoProveedorWhereInput | ProductoProveedorWhereInput[]
+    empresaId?: StringFilter<"ProductoProveedor"> | string
+    productoId?: StringFilter<"ProductoProveedor"> | string
+    proveedorId?: StringFilter<"ProductoProveedor"> | string
+    skuProveedor?: StringNullableFilter<"ProductoProveedor"> | string | null
+    costoUnitario?: FloatFilter<"ProductoProveedor"> | number
+    moneda?: StringFilter<"ProductoProveedor"> | string
+    unidadCompra?: StringFilter<"ProductoProveedor"> | string
+    factorConversion?: FloatFilter<"ProductoProveedor"> | number
+    esPrincipal?: BoolFilter<"ProductoProveedor"> | boolean
+    tiempoEntregaDias?: IntNullableFilter<"ProductoProveedor"> | number | null
+    notas?: StringNullableFilter<"ProductoProveedor"> | string | null
+    ultimaActualizacion?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    createdAt?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    producto?: XOR<ProductoRelationFilter, ProductoWhereInput>
+    proveedor?: XOR<ProveedorRelationFilter, ProveedorWhereInput>
+  }, "id" | "productoId_proveedorId">
+
+  export type ProductoProveedorOrderByWithAggregationInput = {
+    id?: SortOrder
+    empresaId?: SortOrder
+    productoId?: SortOrder
+    proveedorId?: SortOrder
+    skuProveedor?: SortOrderInput | SortOrder
+    costoUnitario?: SortOrder
+    moneda?: SortOrder
+    unidadCompra?: SortOrder
+    factorConversion?: SortOrder
+    esPrincipal?: SortOrder
+    tiempoEntregaDias?: SortOrderInput | SortOrder
+    notas?: SortOrderInput | SortOrder
+    ultimaActualizacion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: ProductoProveedorCountOrderByAggregateInput
+    _avg?: ProductoProveedorAvgOrderByAggregateInput
+    _max?: ProductoProveedorMaxOrderByAggregateInput
+    _min?: ProductoProveedorMinOrderByAggregateInput
+    _sum?: ProductoProveedorSumOrderByAggregateInput
+  }
+
+  export type ProductoProveedorScalarWhereWithAggregatesInput = {
+    AND?: ProductoProveedorScalarWhereWithAggregatesInput | ProductoProveedorScalarWhereWithAggregatesInput[]
+    OR?: ProductoProveedorScalarWhereWithAggregatesInput[]
+    NOT?: ProductoProveedorScalarWhereWithAggregatesInput | ProductoProveedorScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ProductoProveedor"> | string
+    empresaId?: StringWithAggregatesFilter<"ProductoProveedor"> | string
+    productoId?: StringWithAggregatesFilter<"ProductoProveedor"> | string
+    proveedorId?: StringWithAggregatesFilter<"ProductoProveedor"> | string
+    skuProveedor?: StringNullableWithAggregatesFilter<"ProductoProveedor"> | string | null
+    costoUnitario?: FloatWithAggregatesFilter<"ProductoProveedor"> | number
+    moneda?: StringWithAggregatesFilter<"ProductoProveedor"> | string
+    unidadCompra?: StringWithAggregatesFilter<"ProductoProveedor"> | string
+    factorConversion?: FloatWithAggregatesFilter<"ProductoProveedor"> | number
+    esPrincipal?: BoolWithAggregatesFilter<"ProductoProveedor"> | boolean
+    tiempoEntregaDias?: IntNullableWithAggregatesFilter<"ProductoProveedor"> | number | null
+    notas?: StringNullableWithAggregatesFilter<"ProductoProveedor"> | string | null
+    ultimaActualizacion?: DateTimeWithAggregatesFilter<"ProductoProveedor"> | Date | string
+    createdAt?: DateTimeWithAggregatesFilter<"ProductoProveedor"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ProductoProveedor"> | Date | string
   }
 
   export type FacturaWhereInput = {
@@ -25994,11 +28602,12 @@ export namespace Prisma {
 
   export type FacturaWhereUniqueInput = Prisma.AtLeast<{
     id?: string
-    numeroFactura?: number
     requestId?: string
+    empresaId_numeroFactura?: FacturaEmpresaIdNumeroFacturaCompoundUniqueInput
     AND?: FacturaWhereInput | FacturaWhereInput[]
     OR?: FacturaWhereInput[]
     NOT?: FacturaWhereInput | FacturaWhereInput[]
+    numeroFactura?: IntFilter<"Factura"> | number
     clienteId?: StringFilter<"Factura"> | string
     usuarioId?: StringNullableFilter<"Factura"> | string | null
     empresaId?: StringNullableFilter<"Factura"> | string | null
@@ -26026,7 +28635,7 @@ export namespace Prisma {
     pagos?: PagoListRelationFilter
     cotizacionOrigen?: XOR<CotizacionNullableRelationFilter, CotizacionWhereInput> | null
     cuentaPorCobrar?: XOR<CuentaPorCobrarNullableRelationFilter, CuentaPorCobrarWhereInput> | null
-  }, "id" | "numeroFactura" | "requestId">
+  }, "id" | "requestId" | "empresaId_numeroFactura">
 
   export type FacturaOrderByWithAggregationInput = {
     id?: SortOrder
@@ -27846,6 +30455,115 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type ProveedorCreateInput = {
+    id?: string
+    nombre: string
+    rif?: string | null
+    contacto?: string | null
+    telefono?: string | null
+    email?: string | null
+    categoria?: string
+    notas?: string | null
+    empresaId?: string | null
+    activo?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    productos?: ProductoProveedorCreateNestedManyWithoutProveedorInput
+  }
+
+  export type ProveedorUncheckedCreateInput = {
+    id?: string
+    nombre: string
+    rif?: string | null
+    contacto?: string | null
+    telefono?: string | null
+    email?: string | null
+    categoria?: string
+    notas?: string | null
+    empresaId?: string | null
+    activo?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    productos?: ProductoProveedorUncheckedCreateNestedManyWithoutProveedorInput
+  }
+
+  export type ProveedorUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    rif?: NullableStringFieldUpdateOperationsInput | string | null
+    contacto?: NullableStringFieldUpdateOperationsInput | string | null
+    telefono?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    categoria?: StringFieldUpdateOperationsInput | string
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    empresaId?: NullableStringFieldUpdateOperationsInput | string | null
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    productos?: ProductoProveedorUpdateManyWithoutProveedorNestedInput
+  }
+
+  export type ProveedorUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    rif?: NullableStringFieldUpdateOperationsInput | string | null
+    contacto?: NullableStringFieldUpdateOperationsInput | string | null
+    telefono?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    categoria?: StringFieldUpdateOperationsInput | string
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    empresaId?: NullableStringFieldUpdateOperationsInput | string | null
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    productos?: ProductoProveedorUncheckedUpdateManyWithoutProveedorNestedInput
+  }
+
+  export type ProveedorCreateManyInput = {
+    id?: string
+    nombre: string
+    rif?: string | null
+    contacto?: string | null
+    telefono?: string | null
+    email?: string | null
+    categoria?: string
+    notas?: string | null
+    empresaId?: string | null
+    activo?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProveedorUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    rif?: NullableStringFieldUpdateOperationsInput | string | null
+    contacto?: NullableStringFieldUpdateOperationsInput | string | null
+    telefono?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    categoria?: StringFieldUpdateOperationsInput | string
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    empresaId?: NullableStringFieldUpdateOperationsInput | string | null
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProveedorUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    rif?: NullableStringFieldUpdateOperationsInput | string | null
+    contacto?: NullableStringFieldUpdateOperationsInput | string | null
+    telefono?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    categoria?: StringFieldUpdateOperationsInput | string
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    empresaId?: NullableStringFieldUpdateOperationsInput | string | null
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type ProductoCreateInput = {
     id?: string
     sku: string
@@ -27868,6 +30586,7 @@ export namespace Prisma {
     empresa: UsuarioCreateNestedOneWithoutProductosInput
     itemsFactura?: ItemFacturaCreateNestedManyWithoutProductoInput
     itemsCotizacion?: ItemCotizacionCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoUncheckedCreateInput = {
@@ -27892,6 +30611,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     itemsFactura?: ItemFacturaUncheckedCreateNestedManyWithoutProductoInput
     itemsCotizacion?: ItemCotizacionUncheckedCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorUncheckedCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoUpdateInput = {
@@ -27916,6 +30636,7 @@ export namespace Prisma {
     empresa?: UsuarioUpdateOneRequiredWithoutProductosNestedInput
     itemsFactura?: ItemFacturaUpdateManyWithoutProductoNestedInput
     itemsCotizacion?: ItemCotizacionUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUpdateManyWithoutProductoNestedInput
   }
 
   export type ProductoUncheckedUpdateInput = {
@@ -27940,6 +30661,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     itemsFactura?: ItemFacturaUncheckedUpdateManyWithoutProductoNestedInput
     itemsCotizacion?: ItemCotizacionUncheckedUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUncheckedUpdateManyWithoutProductoNestedInput
   }
 
   export type ProductoCreateManyInput = {
@@ -28003,6 +30725,130 @@ export namespace Prisma {
     categoria?: StringFieldUpdateOperationsInput | string
     activo?: BoolFieldUpdateOperationsInput | boolean
     empresaId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductoProveedorCreateInput = {
+    id?: string
+    empresaId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    producto: ProductoCreateNestedOneWithoutProveedoresInput
+    proveedor: ProveedorCreateNestedOneWithoutProductosInput
+  }
+
+  export type ProductoProveedorUncheckedCreateInput = {
+    id?: string
+    empresaId: string
+    productoId: string
+    proveedorId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductoProveedorUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    producto?: ProductoUpdateOneRequiredWithoutProveedoresNestedInput
+    proveedor?: ProveedorUpdateOneRequiredWithoutProductosNestedInput
+  }
+
+  export type ProductoProveedorUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    productoId?: StringFieldUpdateOperationsInput | string
+    proveedorId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductoProveedorCreateManyInput = {
+    id?: string
+    empresaId: string
+    productoId: string
+    proveedorId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductoProveedorUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductoProveedorUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    productoId?: StringFieldUpdateOperationsInput | string
+    proveedorId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -30060,6 +32906,61 @@ export namespace Prisma {
     updatedAt?: SortOrder
   }
 
+  export type ProductoProveedorListRelationFilter = {
+    every?: ProductoProveedorWhereInput
+    some?: ProductoProveedorWhereInput
+    none?: ProductoProveedorWhereInput
+  }
+
+  export type ProductoProveedorOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type ProveedorCountOrderByAggregateInput = {
+    id?: SortOrder
+    nombre?: SortOrder
+    rif?: SortOrder
+    contacto?: SortOrder
+    telefono?: SortOrder
+    email?: SortOrder
+    categoria?: SortOrder
+    notas?: SortOrder
+    empresaId?: SortOrder
+    activo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProveedorMaxOrderByAggregateInput = {
+    id?: SortOrder
+    nombre?: SortOrder
+    rif?: SortOrder
+    contacto?: SortOrder
+    telefono?: SortOrder
+    email?: SortOrder
+    categoria?: SortOrder
+    notas?: SortOrder
+    empresaId?: SortOrder
+    activo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProveedorMinOrderByAggregateInput = {
+    id?: SortOrder
+    nombre?: SortOrder
+    rif?: SortOrder
+    contacto?: SortOrder
+    telefono?: SortOrder
+    email?: SortOrder
+    categoria?: SortOrder
+    notas?: SortOrder
+    empresaId?: SortOrder
+    activo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
   export type FloatFilter<$PrismaModel = never> = {
     equals?: number | FloatFieldRefInput<$PrismaModel>
     in?: number[]
@@ -30203,6 +33104,114 @@ export namespace Prisma {
     _max?: NestedFloatFilter<$PrismaModel>
   }
 
+  export type IntNullableFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | null
+    notIn?: number[] | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableFilter<$PrismaModel> | number | null
+  }
+
+  export type ProductoRelationFilter = {
+    is?: ProductoWhereInput
+    isNot?: ProductoWhereInput
+  }
+
+  export type ProveedorRelationFilter = {
+    is?: ProveedorWhereInput
+    isNot?: ProveedorWhereInput
+  }
+
+  export type ProductoProveedorProductoIdProveedorIdCompoundUniqueInput = {
+    productoId: string
+    proveedorId: string
+  }
+
+  export type ProductoProveedorCountOrderByAggregateInput = {
+    id?: SortOrder
+    empresaId?: SortOrder
+    productoId?: SortOrder
+    proveedorId?: SortOrder
+    skuProveedor?: SortOrder
+    costoUnitario?: SortOrder
+    moneda?: SortOrder
+    unidadCompra?: SortOrder
+    factorConversion?: SortOrder
+    esPrincipal?: SortOrder
+    tiempoEntregaDias?: SortOrder
+    notas?: SortOrder
+    ultimaActualizacion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductoProveedorAvgOrderByAggregateInput = {
+    costoUnitario?: SortOrder
+    factorConversion?: SortOrder
+    tiempoEntregaDias?: SortOrder
+  }
+
+  export type ProductoProveedorMaxOrderByAggregateInput = {
+    id?: SortOrder
+    empresaId?: SortOrder
+    productoId?: SortOrder
+    proveedorId?: SortOrder
+    skuProveedor?: SortOrder
+    costoUnitario?: SortOrder
+    moneda?: SortOrder
+    unidadCompra?: SortOrder
+    factorConversion?: SortOrder
+    esPrincipal?: SortOrder
+    tiempoEntregaDias?: SortOrder
+    notas?: SortOrder
+    ultimaActualizacion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductoProveedorMinOrderByAggregateInput = {
+    id?: SortOrder
+    empresaId?: SortOrder
+    productoId?: SortOrder
+    proveedorId?: SortOrder
+    skuProveedor?: SortOrder
+    costoUnitario?: SortOrder
+    moneda?: SortOrder
+    unidadCompra?: SortOrder
+    factorConversion?: SortOrder
+    esPrincipal?: SortOrder
+    tiempoEntregaDias?: SortOrder
+    notas?: SortOrder
+    ultimaActualizacion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type ProductoProveedorSumOrderByAggregateInput = {
+    costoUnitario?: SortOrder
+    factorConversion?: SortOrder
+    tiempoEntregaDias?: SortOrder
+  }
+
+  export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | null
+    notIn?: number[] | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedIntNullableFilter<$PrismaModel>
+    _max?: NestedIntNullableFilter<$PrismaModel>
+  }
+
   export type IntFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
     in?: number[]
@@ -30237,6 +33246,11 @@ export namespace Prisma {
 
   export type PagoOrderByRelationAggregateInput = {
     _count?: SortOrder
+  }
+
+  export type FacturaEmpresaIdNumeroFacturaCompoundUniqueInput = {
+    empresaId: string
+    numeroFactura: number
   }
 
   export type FacturaCountOrderByAggregateInput = {
@@ -31791,6 +34805,48 @@ export namespace Prisma {
     deleteMany?: CuentaPorCobrarScalarWhereInput | CuentaPorCobrarScalarWhereInput[]
   }
 
+  export type ProductoProveedorCreateNestedManyWithoutProveedorInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProveedorInput, ProductoProveedorUncheckedCreateWithoutProveedorInput> | ProductoProveedorCreateWithoutProveedorInput[] | ProductoProveedorUncheckedCreateWithoutProveedorInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProveedorInput | ProductoProveedorCreateOrConnectWithoutProveedorInput[]
+    createMany?: ProductoProveedorCreateManyProveedorInputEnvelope
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+  }
+
+  export type ProductoProveedorUncheckedCreateNestedManyWithoutProveedorInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProveedorInput, ProductoProveedorUncheckedCreateWithoutProveedorInput> | ProductoProveedorCreateWithoutProveedorInput[] | ProductoProveedorUncheckedCreateWithoutProveedorInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProveedorInput | ProductoProveedorCreateOrConnectWithoutProveedorInput[]
+    createMany?: ProductoProveedorCreateManyProveedorInputEnvelope
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+  }
+
+  export type ProductoProveedorUpdateManyWithoutProveedorNestedInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProveedorInput, ProductoProveedorUncheckedCreateWithoutProveedorInput> | ProductoProveedorCreateWithoutProveedorInput[] | ProductoProveedorUncheckedCreateWithoutProveedorInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProveedorInput | ProductoProveedorCreateOrConnectWithoutProveedorInput[]
+    upsert?: ProductoProveedorUpsertWithWhereUniqueWithoutProveedorInput | ProductoProveedorUpsertWithWhereUniqueWithoutProveedorInput[]
+    createMany?: ProductoProveedorCreateManyProveedorInputEnvelope
+    set?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    disconnect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    delete?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    update?: ProductoProveedorUpdateWithWhereUniqueWithoutProveedorInput | ProductoProveedorUpdateWithWhereUniqueWithoutProveedorInput[]
+    updateMany?: ProductoProveedorUpdateManyWithWhereWithoutProveedorInput | ProductoProveedorUpdateManyWithWhereWithoutProveedorInput[]
+    deleteMany?: ProductoProveedorScalarWhereInput | ProductoProveedorScalarWhereInput[]
+  }
+
+  export type ProductoProveedorUncheckedUpdateManyWithoutProveedorNestedInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProveedorInput, ProductoProveedorUncheckedCreateWithoutProveedorInput> | ProductoProveedorCreateWithoutProveedorInput[] | ProductoProveedorUncheckedCreateWithoutProveedorInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProveedorInput | ProductoProveedorCreateOrConnectWithoutProveedorInput[]
+    upsert?: ProductoProveedorUpsertWithWhereUniqueWithoutProveedorInput | ProductoProveedorUpsertWithWhereUniqueWithoutProveedorInput[]
+    createMany?: ProductoProveedorCreateManyProveedorInputEnvelope
+    set?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    disconnect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    delete?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    update?: ProductoProveedorUpdateWithWhereUniqueWithoutProveedorInput | ProductoProveedorUpdateWithWhereUniqueWithoutProveedorInput[]
+    updateMany?: ProductoProveedorUpdateManyWithWhereWithoutProveedorInput | ProductoProveedorUpdateManyWithWhereWithoutProveedorInput[]
+    deleteMany?: ProductoProveedorScalarWhereInput | ProductoProveedorScalarWhereInput[]
+  }
+
   export type UsuarioCreateNestedOneWithoutProductosInput = {
     create?: XOR<UsuarioCreateWithoutProductosInput, UsuarioUncheckedCreateWithoutProductosInput>
     connectOrCreate?: UsuarioCreateOrConnectWithoutProductosInput
@@ -31811,6 +34867,13 @@ export namespace Prisma {
     connect?: ItemCotizacionWhereUniqueInput | ItemCotizacionWhereUniqueInput[]
   }
 
+  export type ProductoProveedorCreateNestedManyWithoutProductoInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProductoInput, ProductoProveedorUncheckedCreateWithoutProductoInput> | ProductoProveedorCreateWithoutProductoInput[] | ProductoProveedorUncheckedCreateWithoutProductoInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProductoInput | ProductoProveedorCreateOrConnectWithoutProductoInput[]
+    createMany?: ProductoProveedorCreateManyProductoInputEnvelope
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+  }
+
   export type ItemFacturaUncheckedCreateNestedManyWithoutProductoInput = {
     create?: XOR<ItemFacturaCreateWithoutProductoInput, ItemFacturaUncheckedCreateWithoutProductoInput> | ItemFacturaCreateWithoutProductoInput[] | ItemFacturaUncheckedCreateWithoutProductoInput[]
     connectOrCreate?: ItemFacturaCreateOrConnectWithoutProductoInput | ItemFacturaCreateOrConnectWithoutProductoInput[]
@@ -31823,6 +34886,13 @@ export namespace Prisma {
     connectOrCreate?: ItemCotizacionCreateOrConnectWithoutProductoInput | ItemCotizacionCreateOrConnectWithoutProductoInput[]
     createMany?: ItemCotizacionCreateManyProductoInputEnvelope
     connect?: ItemCotizacionWhereUniqueInput | ItemCotizacionWhereUniqueInput[]
+  }
+
+  export type ProductoProveedorUncheckedCreateNestedManyWithoutProductoInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProductoInput, ProductoProveedorUncheckedCreateWithoutProductoInput> | ProductoProveedorCreateWithoutProductoInput[] | ProductoProveedorUncheckedCreateWithoutProductoInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProductoInput | ProductoProveedorCreateOrConnectWithoutProductoInput[]
+    createMany?: ProductoProveedorCreateManyProductoInputEnvelope
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
   }
 
   export type FloatFieldUpdateOperationsInput = {
@@ -31869,6 +34939,20 @@ export namespace Prisma {
     deleteMany?: ItemCotizacionScalarWhereInput | ItemCotizacionScalarWhereInput[]
   }
 
+  export type ProductoProveedorUpdateManyWithoutProductoNestedInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProductoInput, ProductoProveedorUncheckedCreateWithoutProductoInput> | ProductoProveedorCreateWithoutProductoInput[] | ProductoProveedorUncheckedCreateWithoutProductoInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProductoInput | ProductoProveedorCreateOrConnectWithoutProductoInput[]
+    upsert?: ProductoProveedorUpsertWithWhereUniqueWithoutProductoInput | ProductoProveedorUpsertWithWhereUniqueWithoutProductoInput[]
+    createMany?: ProductoProveedorCreateManyProductoInputEnvelope
+    set?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    disconnect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    delete?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    update?: ProductoProveedorUpdateWithWhereUniqueWithoutProductoInput | ProductoProveedorUpdateWithWhereUniqueWithoutProductoInput[]
+    updateMany?: ProductoProveedorUpdateManyWithWhereWithoutProductoInput | ProductoProveedorUpdateManyWithWhereWithoutProductoInput[]
+    deleteMany?: ProductoProveedorScalarWhereInput | ProductoProveedorScalarWhereInput[]
+  }
+
   export type ItemFacturaUncheckedUpdateManyWithoutProductoNestedInput = {
     create?: XOR<ItemFacturaCreateWithoutProductoInput, ItemFacturaUncheckedCreateWithoutProductoInput> | ItemFacturaCreateWithoutProductoInput[] | ItemFacturaUncheckedCreateWithoutProductoInput[]
     connectOrCreate?: ItemFacturaCreateOrConnectWithoutProductoInput | ItemFacturaCreateOrConnectWithoutProductoInput[]
@@ -31895,6 +34979,56 @@ export namespace Prisma {
     update?: ItemCotizacionUpdateWithWhereUniqueWithoutProductoInput | ItemCotizacionUpdateWithWhereUniqueWithoutProductoInput[]
     updateMany?: ItemCotizacionUpdateManyWithWhereWithoutProductoInput | ItemCotizacionUpdateManyWithWhereWithoutProductoInput[]
     deleteMany?: ItemCotizacionScalarWhereInput | ItemCotizacionScalarWhereInput[]
+  }
+
+  export type ProductoProveedorUncheckedUpdateManyWithoutProductoNestedInput = {
+    create?: XOR<ProductoProveedorCreateWithoutProductoInput, ProductoProveedorUncheckedCreateWithoutProductoInput> | ProductoProveedorCreateWithoutProductoInput[] | ProductoProveedorUncheckedCreateWithoutProductoInput[]
+    connectOrCreate?: ProductoProveedorCreateOrConnectWithoutProductoInput | ProductoProveedorCreateOrConnectWithoutProductoInput[]
+    upsert?: ProductoProveedorUpsertWithWhereUniqueWithoutProductoInput | ProductoProveedorUpsertWithWhereUniqueWithoutProductoInput[]
+    createMany?: ProductoProveedorCreateManyProductoInputEnvelope
+    set?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    disconnect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    delete?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    connect?: ProductoProveedorWhereUniqueInput | ProductoProveedorWhereUniqueInput[]
+    update?: ProductoProveedorUpdateWithWhereUniqueWithoutProductoInput | ProductoProveedorUpdateWithWhereUniqueWithoutProductoInput[]
+    updateMany?: ProductoProveedorUpdateManyWithWhereWithoutProductoInput | ProductoProveedorUpdateManyWithWhereWithoutProductoInput[]
+    deleteMany?: ProductoProveedorScalarWhereInput | ProductoProveedorScalarWhereInput[]
+  }
+
+  export type ProductoCreateNestedOneWithoutProveedoresInput = {
+    create?: XOR<ProductoCreateWithoutProveedoresInput, ProductoUncheckedCreateWithoutProveedoresInput>
+    connectOrCreate?: ProductoCreateOrConnectWithoutProveedoresInput
+    connect?: ProductoWhereUniqueInput
+  }
+
+  export type ProveedorCreateNestedOneWithoutProductosInput = {
+    create?: XOR<ProveedorCreateWithoutProductosInput, ProveedorUncheckedCreateWithoutProductosInput>
+    connectOrCreate?: ProveedorCreateOrConnectWithoutProductosInput
+    connect?: ProveedorWhereUniqueInput
+  }
+
+  export type NullableIntFieldUpdateOperationsInput = {
+    set?: number | null
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
+  }
+
+  export type ProductoUpdateOneRequiredWithoutProveedoresNestedInput = {
+    create?: XOR<ProductoCreateWithoutProveedoresInput, ProductoUncheckedCreateWithoutProveedoresInput>
+    connectOrCreate?: ProductoCreateOrConnectWithoutProveedoresInput
+    upsert?: ProductoUpsertWithoutProveedoresInput
+    connect?: ProductoWhereUniqueInput
+    update?: XOR<XOR<ProductoUpdateToOneWithWhereWithoutProveedoresInput, ProductoUpdateWithoutProveedoresInput>, ProductoUncheckedUpdateWithoutProveedoresInput>
+  }
+
+  export type ProveedorUpdateOneRequiredWithoutProductosNestedInput = {
+    create?: XOR<ProveedorCreateWithoutProductosInput, ProveedorUncheckedCreateWithoutProductosInput>
+    connectOrCreate?: ProveedorCreateOrConnectWithoutProductosInput
+    upsert?: ProveedorUpsertWithoutProductosInput
+    connect?: ProveedorWhereUniqueInput
+    update?: XOR<XOR<ProveedorUpdateToOneWithWhereWithoutProductosInput, ProveedorUpdateWithoutProductosInput>, ProveedorUncheckedUpdateWithoutProductosInput>
   }
 
   export type ClienteCreateNestedOneWithoutFacturasInput = {
@@ -33122,6 +36256,22 @@ export namespace Prisma {
     _sum?: NestedFloatFilter<$PrismaModel>
     _min?: NestedFloatFilter<$PrismaModel>
     _max?: NestedFloatFilter<$PrismaModel>
+  }
+
+  export type NestedIntNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | null
+    notIn?: number[] | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedIntNullableFilter<$PrismaModel>
+    _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
   export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
@@ -34872,6 +38022,86 @@ export namespace Prisma {
     data: XOR<CuentaPorCobrarUpdateManyMutationInput, CuentaPorCobrarUncheckedUpdateManyWithoutClienteInput>
   }
 
+  export type ProductoProveedorCreateWithoutProveedorInput = {
+    id?: string
+    empresaId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    producto: ProductoCreateNestedOneWithoutProveedoresInput
+  }
+
+  export type ProductoProveedorUncheckedCreateWithoutProveedorInput = {
+    id?: string
+    empresaId: string
+    productoId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductoProveedorCreateOrConnectWithoutProveedorInput = {
+    where: ProductoProveedorWhereUniqueInput
+    create: XOR<ProductoProveedorCreateWithoutProveedorInput, ProductoProveedorUncheckedCreateWithoutProveedorInput>
+  }
+
+  export type ProductoProveedorCreateManyProveedorInputEnvelope = {
+    data: ProductoProveedorCreateManyProveedorInput | ProductoProveedorCreateManyProveedorInput[]
+  }
+
+  export type ProductoProveedorUpsertWithWhereUniqueWithoutProveedorInput = {
+    where: ProductoProveedorWhereUniqueInput
+    update: XOR<ProductoProveedorUpdateWithoutProveedorInput, ProductoProveedorUncheckedUpdateWithoutProveedorInput>
+    create: XOR<ProductoProveedorCreateWithoutProveedorInput, ProductoProveedorUncheckedCreateWithoutProveedorInput>
+  }
+
+  export type ProductoProveedorUpdateWithWhereUniqueWithoutProveedorInput = {
+    where: ProductoProveedorWhereUniqueInput
+    data: XOR<ProductoProveedorUpdateWithoutProveedorInput, ProductoProveedorUncheckedUpdateWithoutProveedorInput>
+  }
+
+  export type ProductoProveedorUpdateManyWithWhereWithoutProveedorInput = {
+    where: ProductoProveedorScalarWhereInput
+    data: XOR<ProductoProveedorUpdateManyMutationInput, ProductoProveedorUncheckedUpdateManyWithoutProveedorInput>
+  }
+
+  export type ProductoProveedorScalarWhereInput = {
+    AND?: ProductoProveedorScalarWhereInput | ProductoProveedorScalarWhereInput[]
+    OR?: ProductoProveedorScalarWhereInput[]
+    NOT?: ProductoProveedorScalarWhereInput | ProductoProveedorScalarWhereInput[]
+    id?: StringFilter<"ProductoProveedor"> | string
+    empresaId?: StringFilter<"ProductoProveedor"> | string
+    productoId?: StringFilter<"ProductoProveedor"> | string
+    proveedorId?: StringFilter<"ProductoProveedor"> | string
+    skuProveedor?: StringNullableFilter<"ProductoProveedor"> | string | null
+    costoUnitario?: FloatFilter<"ProductoProveedor"> | number
+    moneda?: StringFilter<"ProductoProveedor"> | string
+    unidadCompra?: StringFilter<"ProductoProveedor"> | string
+    factorConversion?: FloatFilter<"ProductoProveedor"> | number
+    esPrincipal?: BoolFilter<"ProductoProveedor"> | boolean
+    tiempoEntregaDias?: IntNullableFilter<"ProductoProveedor"> | number | null
+    notas?: StringNullableFilter<"ProductoProveedor"> | string | null
+    ultimaActualizacion?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    createdAt?: DateTimeFilter<"ProductoProveedor"> | Date | string
+    updatedAt?: DateTimeFilter<"ProductoProveedor"> | Date | string
+  }
+
   export type UsuarioCreateWithoutProductosInput = {
     id?: string
     username: string
@@ -35025,6 +38255,49 @@ export namespace Prisma {
 
   export type ItemCotizacionCreateManyProductoInputEnvelope = {
     data: ItemCotizacionCreateManyProductoInput | ItemCotizacionCreateManyProductoInput[]
+  }
+
+  export type ProductoProveedorCreateWithoutProductoInput = {
+    id?: string
+    empresaId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    proveedor: ProveedorCreateNestedOneWithoutProductosInput
+  }
+
+  export type ProductoProveedorUncheckedCreateWithoutProductoInput = {
+    id?: string
+    empresaId: string
+    proveedorId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductoProveedorCreateOrConnectWithoutProductoInput = {
+    where: ProductoProveedorWhereUniqueInput
+    create: XOR<ProductoProveedorCreateWithoutProductoInput, ProductoProveedorUncheckedCreateWithoutProductoInput>
+  }
+
+  export type ProductoProveedorCreateManyProductoInputEnvelope = {
+    data: ProductoProveedorCreateManyProductoInput | ProductoProveedorCreateManyProductoInput[]
   }
 
   export type UsuarioUpsertWithoutProductosInput = {
@@ -35183,6 +38456,210 @@ export namespace Prisma {
     cantidad?: IntFilter<"ItemCotizacion"> | number
     precioUnitario?: FloatFilter<"ItemCotizacion"> | number
     totalLinea?: FloatFilter<"ItemCotizacion"> | number
+  }
+
+  export type ProductoProveedorUpsertWithWhereUniqueWithoutProductoInput = {
+    where: ProductoProveedorWhereUniqueInput
+    update: XOR<ProductoProveedorUpdateWithoutProductoInput, ProductoProveedorUncheckedUpdateWithoutProductoInput>
+    create: XOR<ProductoProveedorCreateWithoutProductoInput, ProductoProveedorUncheckedCreateWithoutProductoInput>
+  }
+
+  export type ProductoProveedorUpdateWithWhereUniqueWithoutProductoInput = {
+    where: ProductoProveedorWhereUniqueInput
+    data: XOR<ProductoProveedorUpdateWithoutProductoInput, ProductoProveedorUncheckedUpdateWithoutProductoInput>
+  }
+
+  export type ProductoProveedorUpdateManyWithWhereWithoutProductoInput = {
+    where: ProductoProveedorScalarWhereInput
+    data: XOR<ProductoProveedorUpdateManyMutationInput, ProductoProveedorUncheckedUpdateManyWithoutProductoInput>
+  }
+
+  export type ProductoCreateWithoutProveedoresInput = {
+    id?: string
+    sku: string
+    nombre: string
+    descripcion?: string | null
+    imagenUrl?: string | null
+    unidadMedida?: string
+    stockActual?: number
+    stockMinimo?: number
+    esVentaPorPeso?: boolean
+    precioPorKilo?: number | null
+    toleranciaPeso?: number | null
+    precioVenta: number
+    costoCompra?: number
+    tasaImpuesto?: number
+    categoria?: string
+    activo?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    empresa: UsuarioCreateNestedOneWithoutProductosInput
+    itemsFactura?: ItemFacturaCreateNestedManyWithoutProductoInput
+    itemsCotizacion?: ItemCotizacionCreateNestedManyWithoutProductoInput
+  }
+
+  export type ProductoUncheckedCreateWithoutProveedoresInput = {
+    id?: string
+    sku: string
+    nombre: string
+    descripcion?: string | null
+    imagenUrl?: string | null
+    unidadMedida?: string
+    stockActual?: number
+    stockMinimo?: number
+    esVentaPorPeso?: boolean
+    precioPorKilo?: number | null
+    toleranciaPeso?: number | null
+    precioVenta: number
+    costoCompra?: number
+    tasaImpuesto?: number
+    categoria?: string
+    activo?: boolean
+    empresaId: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    itemsFactura?: ItemFacturaUncheckedCreateNestedManyWithoutProductoInput
+    itemsCotizacion?: ItemCotizacionUncheckedCreateNestedManyWithoutProductoInput
+  }
+
+  export type ProductoCreateOrConnectWithoutProveedoresInput = {
+    where: ProductoWhereUniqueInput
+    create: XOR<ProductoCreateWithoutProveedoresInput, ProductoUncheckedCreateWithoutProveedoresInput>
+  }
+
+  export type ProveedorCreateWithoutProductosInput = {
+    id?: string
+    nombre: string
+    rif?: string | null
+    contacto?: string | null
+    telefono?: string | null
+    email?: string | null
+    categoria?: string
+    notas?: string | null
+    empresaId?: string | null
+    activo?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProveedorUncheckedCreateWithoutProductosInput = {
+    id?: string
+    nombre: string
+    rif?: string | null
+    contacto?: string | null
+    telefono?: string | null
+    email?: string | null
+    categoria?: string
+    notas?: string | null
+    empresaId?: string | null
+    activo?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProveedorCreateOrConnectWithoutProductosInput = {
+    where: ProveedorWhereUniqueInput
+    create: XOR<ProveedorCreateWithoutProductosInput, ProveedorUncheckedCreateWithoutProductosInput>
+  }
+
+  export type ProductoUpsertWithoutProveedoresInput = {
+    update: XOR<ProductoUpdateWithoutProveedoresInput, ProductoUncheckedUpdateWithoutProveedoresInput>
+    create: XOR<ProductoCreateWithoutProveedoresInput, ProductoUncheckedCreateWithoutProveedoresInput>
+    where?: ProductoWhereInput
+  }
+
+  export type ProductoUpdateToOneWithWhereWithoutProveedoresInput = {
+    where?: ProductoWhereInput
+    data: XOR<ProductoUpdateWithoutProveedoresInput, ProductoUncheckedUpdateWithoutProveedoresInput>
+  }
+
+  export type ProductoUpdateWithoutProveedoresInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    sku?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    descripcion?: NullableStringFieldUpdateOperationsInput | string | null
+    imagenUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    unidadMedida?: StringFieldUpdateOperationsInput | string
+    stockActual?: FloatFieldUpdateOperationsInput | number
+    stockMinimo?: FloatFieldUpdateOperationsInput | number
+    esVentaPorPeso?: BoolFieldUpdateOperationsInput | boolean
+    precioPorKilo?: NullableFloatFieldUpdateOperationsInput | number | null
+    toleranciaPeso?: NullableFloatFieldUpdateOperationsInput | number | null
+    precioVenta?: FloatFieldUpdateOperationsInput | number
+    costoCompra?: FloatFieldUpdateOperationsInput | number
+    tasaImpuesto?: FloatFieldUpdateOperationsInput | number
+    categoria?: StringFieldUpdateOperationsInput | string
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    empresa?: UsuarioUpdateOneRequiredWithoutProductosNestedInput
+    itemsFactura?: ItemFacturaUpdateManyWithoutProductoNestedInput
+    itemsCotizacion?: ItemCotizacionUpdateManyWithoutProductoNestedInput
+  }
+
+  export type ProductoUncheckedUpdateWithoutProveedoresInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    sku?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    descripcion?: NullableStringFieldUpdateOperationsInput | string | null
+    imagenUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    unidadMedida?: StringFieldUpdateOperationsInput | string
+    stockActual?: FloatFieldUpdateOperationsInput | number
+    stockMinimo?: FloatFieldUpdateOperationsInput | number
+    esVentaPorPeso?: BoolFieldUpdateOperationsInput | boolean
+    precioPorKilo?: NullableFloatFieldUpdateOperationsInput | number | null
+    toleranciaPeso?: NullableFloatFieldUpdateOperationsInput | number | null
+    precioVenta?: FloatFieldUpdateOperationsInput | number
+    costoCompra?: FloatFieldUpdateOperationsInput | number
+    tasaImpuesto?: FloatFieldUpdateOperationsInput | number
+    categoria?: StringFieldUpdateOperationsInput | string
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    empresaId?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    itemsFactura?: ItemFacturaUncheckedUpdateManyWithoutProductoNestedInput
+    itemsCotizacion?: ItemCotizacionUncheckedUpdateManyWithoutProductoNestedInput
+  }
+
+  export type ProveedorUpsertWithoutProductosInput = {
+    update: XOR<ProveedorUpdateWithoutProductosInput, ProveedorUncheckedUpdateWithoutProductosInput>
+    create: XOR<ProveedorCreateWithoutProductosInput, ProveedorUncheckedCreateWithoutProductosInput>
+    where?: ProveedorWhereInput
+  }
+
+  export type ProveedorUpdateToOneWithWhereWithoutProductosInput = {
+    where?: ProveedorWhereInput
+    data: XOR<ProveedorUpdateWithoutProductosInput, ProveedorUncheckedUpdateWithoutProductosInput>
+  }
+
+  export type ProveedorUpdateWithoutProductosInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    rif?: NullableStringFieldUpdateOperationsInput | string | null
+    contacto?: NullableStringFieldUpdateOperationsInput | string | null
+    telefono?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    categoria?: StringFieldUpdateOperationsInput | string
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    empresaId?: NullableStringFieldUpdateOperationsInput | string | null
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProveedorUncheckedUpdateWithoutProductosInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nombre?: StringFieldUpdateOperationsInput | string
+    rif?: NullableStringFieldUpdateOperationsInput | string | null
+    contacto?: NullableStringFieldUpdateOperationsInput | string | null
+    telefono?: NullableStringFieldUpdateOperationsInput | string | null
+    email?: NullableStringFieldUpdateOperationsInput | string | null
+    categoria?: StringFieldUpdateOperationsInput | string
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    empresaId?: NullableStringFieldUpdateOperationsInput | string | null
+    activo?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type ClienteCreateWithoutFacturasInput = {
@@ -35966,6 +39443,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     empresa: UsuarioCreateNestedOneWithoutProductosInput
     itemsCotizacion?: ItemCotizacionCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoUncheckedCreateWithoutItemsFacturaInput = {
@@ -35989,6 +39467,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     itemsCotizacion?: ItemCotizacionUncheckedCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorUncheckedCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoCreateOrConnectWithoutItemsFacturaInput = {
@@ -36097,6 +39576,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     empresa?: UsuarioUpdateOneRequiredWithoutProductosNestedInput
     itemsCotizacion?: ItemCotizacionUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUpdateManyWithoutProductoNestedInput
   }
 
   export type ProductoUncheckedUpdateWithoutItemsFacturaInput = {
@@ -36120,6 +39600,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     itemsCotizacion?: ItemCotizacionUncheckedUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUncheckedUpdateManyWithoutProductoNestedInput
   }
 
   export type FacturaCreateWithoutPagosInput = {
@@ -37191,6 +40672,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     empresa: UsuarioCreateNestedOneWithoutProductosInput
     itemsFactura?: ItemFacturaCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoUncheckedCreateWithoutItemsCotizacionInput = {
@@ -37214,6 +40696,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     itemsFactura?: ItemFacturaUncheckedCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorUncheckedCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoCreateOrConnectWithoutItemsCotizacionInput = {
@@ -37296,6 +40779,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     empresa?: UsuarioUpdateOneRequiredWithoutProductosNestedInput
     itemsFactura?: ItemFacturaUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUpdateManyWithoutProductoNestedInput
   }
 
   export type ProductoUncheckedUpdateWithoutItemsCotizacionInput = {
@@ -37319,6 +40803,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     itemsFactura?: ItemFacturaUncheckedUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUncheckedUpdateManyWithoutProductoNestedInput
   }
 
   export type RolCreateWithoutUsuariosInput = {
@@ -37608,6 +41093,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     itemsFactura?: ItemFacturaCreateNestedManyWithoutProductoInput
     itemsCotizacion?: ItemCotizacionCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoUncheckedCreateWithoutEmpresaInput = {
@@ -37631,6 +41117,7 @@ export namespace Prisma {
     updatedAt?: Date | string
     itemsFactura?: ItemFacturaUncheckedCreateNestedManyWithoutProductoInput
     itemsCotizacion?: ItemCotizacionUncheckedCreateNestedManyWithoutProductoInput
+    proveedores?: ProductoProveedorUncheckedCreateNestedManyWithoutProductoInput
   }
 
   export type ProductoCreateOrConnectWithoutEmpresaInput = {
@@ -40383,6 +43870,74 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type ProductoProveedorCreateManyProveedorInput = {
+    id?: string
+    empresaId: string
+    productoId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ProductoProveedorUpdateWithoutProveedorInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    producto?: ProductoUpdateOneRequiredWithoutProveedoresNestedInput
+  }
+
+  export type ProductoProveedorUncheckedUpdateWithoutProveedorInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    productoId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductoProveedorUncheckedUpdateManyWithoutProveedorInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    productoId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type ItemFacturaCreateManyProductoInput = {
     id?: string
     facturaId: string
@@ -40406,6 +43961,23 @@ export namespace Prisma {
     cantidad: number
     precioUnitario: number
     totalLinea: number
+  }
+
+  export type ProductoProveedorCreateManyProductoInput = {
+    id?: string
+    empresaId: string
+    proveedorId: string
+    skuProveedor?: string | null
+    costoUnitario: number
+    moneda?: string
+    unidadCompra?: string
+    factorConversion?: number
+    esPrincipal?: boolean
+    tiempoEntregaDias?: number | null
+    notas?: string | null
+    ultimaActualizacion?: Date | string
+    createdAt?: Date | string
+    updatedAt?: Date | string
   }
 
   export type ItemFacturaUpdateWithoutProductoInput = {
@@ -40481,6 +44053,57 @@ export namespace Prisma {
     cantidad?: IntFieldUpdateOperationsInput | number
     precioUnitario?: FloatFieldUpdateOperationsInput | number
     totalLinea?: FloatFieldUpdateOperationsInput | number
+  }
+
+  export type ProductoProveedorUpdateWithoutProductoInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    proveedor?: ProveedorUpdateOneRequiredWithoutProductosNestedInput
+  }
+
+  export type ProductoProveedorUncheckedUpdateWithoutProductoInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    proveedorId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProductoProveedorUncheckedUpdateManyWithoutProductoInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    empresaId?: StringFieldUpdateOperationsInput | string
+    proveedorId?: StringFieldUpdateOperationsInput | string
+    skuProveedor?: NullableStringFieldUpdateOperationsInput | string | null
+    costoUnitario?: FloatFieldUpdateOperationsInput | number
+    moneda?: StringFieldUpdateOperationsInput | string
+    unidadCompra?: StringFieldUpdateOperationsInput | string
+    factorConversion?: FloatFieldUpdateOperationsInput | number
+    esPrincipal?: BoolFieldUpdateOperationsInput | boolean
+    tiempoEntregaDias?: NullableIntFieldUpdateOperationsInput | number | null
+    notas?: NullableStringFieldUpdateOperationsInput | string | null
+    ultimaActualizacion?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type ItemFacturaCreateManyFacturaInput = {
@@ -40960,6 +44583,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     itemsFactura?: ItemFacturaUpdateManyWithoutProductoNestedInput
     itemsCotizacion?: ItemCotizacionUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUpdateManyWithoutProductoNestedInput
   }
 
   export type ProductoUncheckedUpdateWithoutEmpresaInput = {
@@ -40983,6 +44607,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     itemsFactura?: ItemFacturaUncheckedUpdateManyWithoutProductoNestedInput
     itemsCotizacion?: ItemCotizacionUncheckedUpdateManyWithoutProductoNestedInput
+    proveedores?: ProductoProveedorUncheckedUpdateManyWithoutProductoNestedInput
   }
 
   export type ProductoUncheckedUpdateManyWithoutEmpresaInput = {
@@ -41455,6 +45080,10 @@ export namespace Prisma {
      */
     export type ClienteCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ClienteCountOutputTypeDefaultArgs<ExtArgs>
     /**
+     * @deprecated Use ProveedorCountOutputTypeDefaultArgs instead
+     */
+    export type ProveedorCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProveedorCountOutputTypeDefaultArgs<ExtArgs>
+    /**
      * @deprecated Use ProductoCountOutputTypeDefaultArgs instead
      */
     export type ProductoCountOutputTypeArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProductoCountOutputTypeDefaultArgs<ExtArgs>
@@ -41499,9 +45128,17 @@ export namespace Prisma {
      */
     export type ClienteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ClienteDefaultArgs<ExtArgs>
     /**
+     * @deprecated Use ProveedorDefaultArgs instead
+     */
+    export type ProveedorArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProveedorDefaultArgs<ExtArgs>
+    /**
      * @deprecated Use ProductoDefaultArgs instead
      */
     export type ProductoArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProductoDefaultArgs<ExtArgs>
+    /**
+     * @deprecated Use ProductoProveedorDefaultArgs instead
+     */
+    export type ProductoProveedorArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = ProductoProveedorDefaultArgs<ExtArgs>
     /**
      * @deprecated Use FacturaDefaultArgs instead
      */

@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/login.json",
+  "title": "Iniciar sesión",
+  "type": "object",
+  "required": ["username", "password"],
+  "properties": {
+    "username": { "type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9_]+$", "title": "Usuario" },
+    "password": { "type": "string", "minLength": 1, "title": "Contraseña" }
+  },
+  "x-endpoint": "POST /api/auth/login",
+  "x-respuesta": "{ token, refreshToken, user, empresa } (+MFA)",
+  "x-post-login": "SUPER_ADMIN -> /admin ; EMPRESA -> /dashboard"
+}

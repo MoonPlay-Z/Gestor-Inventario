@@ -28,6 +28,8 @@
     "test:rutas": "node ../scripts/auditar-rutas-express.js",
     "test:unidades": "node scripts/test-invariante-venta-por-peso.js",
     "test:bitacora": "node --test src/services/bitacora.test.js",
+    "test:idempotencia": "node --test src/middleware/idempotenciaMemoria.test.js",
+    "test:respaldo": "node --test src/utils/respaldo.test.js",
     "test:integridad": "node scripts/verificar-integridad-bd.js",
     "test:ventas-abonos": "node ../scripts/validar-flujo-ventas-abonos.js"
   },

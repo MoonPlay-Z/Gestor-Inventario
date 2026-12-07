@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/abrir-caja.json",
+  "title": "Abrir turno de caja",
+  "type": "object",
+  "properties": {
+    "montoInicialUSD": { "type": "number", "minimum": 0, "default": 0, "title": "Fondo inicial USD" },
+    "montoInicial": { "type": "number", "minimum": 0, "x-alias-de": "montoInicialUSD" },
+    "montoInicialVES": { "type": "number", "minimum": 0, "default": 0, "title": "Fondo inicial Bs." },
+    "observaciones": { "type": ["string", "null"] }
+  },
+  "x-endpoint": "POST /api/caja/open",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-no-doble-open": "una OPEN por usuario ; CAJA_YA_ABIERTA",
+  "x-arqueo": "arqueoDetalle { fondoInicial: { USD, VES } }",
+  "x-requiere-para-facturar": true,
+  "x-dinero": "decimal.js"
+}

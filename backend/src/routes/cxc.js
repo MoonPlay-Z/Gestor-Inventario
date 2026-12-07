@@ -4,6 +4,7 @@ const prisma = require('../db/prisma');
 const { Decimal } = require('decimal.js');
 const { requireRole } = require('../middleware/auth');
 const { createValidationError, createBusinessError } = require('../middleware/errorHandler');
+const { idempotenciaMemoria } = require('../middleware/idempotenciaMemoria');
 const { paginate, paginatedResponse } = require('../utils/pagination');
 const { tasaCambioEfectiva, pagoCxcAUsd, convertirMoneda, monedaBasePorEmpresa, monedaExhibicionPorEmpresa, MONEDAS_PAGO } = require('../utils/tasaAPI');
 const { resolverEmpresaRefId } = require('../utils/empresaContext');
@@ -448,10 +449,21 @@ router.get('/:id', async (req, res, next) => {
     // detalle coincida con lo que se cobró, no con la tasa global.
     const factura = cuenta.factura;
     const empresaRefIdDetalle = await getEmpresaRefId(req);
-    let totalPagado = new Decimal(0);
-    for (const pago of factura.pagos) {
-      totalPagado = totalPagado.add(await pagoAUsd(pago, factura, empresaRefIdDetalle));
-    }
+    // Cada pago expone su equivalente en USD ya normalizado por la fachada de
+    // tasa (no se recalcula en el frontend). El total se acumula con los
+    // Decimal sin redondear para no introducir diferencias de centavos.
+    const pagosConvertidos = await Promise.all(factura.pagos.map(async (pago) => ({
+      pago,
+      montoUsd: await pagoAUsd(pago, factura, empresaRefIdDetalle),
+    })));
+    const totalPagado = pagosConvertidos.reduce(
+      (acc, item) => acc.plus(item.montoUsd),
+      new Decimal(0),
+    );
+    const pagosConConversion = pagosConvertidos.map(({ pago, montoUsd }) => ({
+      ...pago,
+      montoUsd: montoUsd.toFixed(2),
+    }));
     const tasaUsada = await tasaCambioEfectiva(factura, empresaRefIdDetalle);
 
     res.json({
@@ -472,7 +484,10 @@ router.get('/:id', async (req, res, next) => {
         total: new Decimal(factura.total.toString()).toFixed(2),
         subtotal: new Decimal(factura.subtotal.toString()).toFixed(2),
         impuestoTotal: new Decimal(factura.impuestoTotal.toString()).toFixed(2),
-        totalPagado: totalPagado.toFixed(2)
+        totalPagado: totalPagado.toFixed(2),
+        // Historial de cobros con su equivalente USD (y la descripción del
+        // pago en `notas`) para seguimiento sin recalcular en el cliente.
+        pagos: pagosConConversion
       }
     });
   } catch (err) { next(err); }
@@ -518,7 +533,13 @@ router.get('/:id/conversion', async (req, res, next) => {
       moneda,
       pendienteUsd: pendienteUSD.toFixed(2),
       tasaUsada: tasaUsada.toNumber(),
+      // USD por Bs, para mostrar la conversión en ambos sentidos.
+      tasaInversa: tasaUsada.gt(0)
+        ? new Decimal(1).div(tasaUsada).toDecimalPlaces(6).toNumber()
+        : null,
       tasaDeFactura: cuenta.factura.moneda === 'VES' ? Number(cuenta.factura.tasaCambio) : null,
+      monedaBase: monedaBaseConv,
+      monedaExhibicion: await monedaExhibicionPorEmpresa(empresaRefIdConv),
       maximoAceptable: maximoEnMoneda.toDecimalPlaces(2).toFixed(2),
     };
 
@@ -529,7 +550,15 @@ router.get('/:id/conversion', async (req, res, next) => {
         return res.status(400).json({ error: 'El monto debe ser mayor a 0' });
       }
       const montoUSD = await pagoAUsd({ monto: montoRaw, monedaPago: moneda }, cuenta.factura, empresaRefIdConv);
+      // Equivalencias en ambas monedas con la misma tasa efectiva que el
+      // backend aplicaría al cobrar (nunca una tasa calculada en el cliente).
+      const montoVES = moneda === 'VES' ? montoRaw : montoUSD.mul(tasaUsada);
       respuesta.montoUsd = montoUSD.toFixed(4);
+      respuesta.montoVes = montoVES.toFixed(2);
+      respuesta.equivalentes = {
+        USD: montoUSD.toDecimalPlaces(2).toFixed(2),
+        VES: montoVES.toDecimalPlaces(2).toFixed(2),
+      };
       respuesta.excedePendiente = montoUSD.gt(pendienteUSD.plus(new Decimal('0.005')));
       // Tope de lo que se aplicaría realmente (colapsa el excedente de redondeo).
       respuesta.usdAplicable = (montoUSD.gt(pendienteUSD) ? pendienteUSD : montoUSD).toFixed(2);
@@ -540,7 +569,7 @@ router.get('/:id/conversion', async (req, res, next) => {
 });
 
 // ─── POST /api/cxc/:id/pago — Registrar abono o completar pago ─────────────────
-router.post('/:id/pago', async (req, res, next) => {
+router.post('/:id/pago', idempotenciaMemoria, async (req, res, next) => {
   try {
     const { monto, metodoPago, monedaPago, referenciaTransaccion, fechaPago, notas } = req.body;
     const tenantFilter = cxcTenantFilter(req);
@@ -704,16 +733,31 @@ router.post('/:id/pago', async (req, res, next) => {
       monto: montoPagoRaw.toNumber(),
     });
 
+    const montoVesCobrado = conversion.montoPagoUSD
+      .mul(conversion.tasaUsada)
+      .toDecimalPlaces(2)
+      .toFixed(2);
+
     res.status(201).json({
-      pago,
+      // `descripcion` es un alias legible de `notas` (mismo valor guardado).
+      pago: { ...pago, descripcion: pago.notas },
       // Conversión realmente aplicada. Permite que el frontend muestre el
-      // equivalente sin recalcularlo (y por tanto sin divergir del backend).
+      // equivalente en ambas monedas sin recalcularlo (y por tanto sin divergir
+      // del backend).
       conversion: {
         montoIngresado: montoPagoRaw.toFixed(2),
         monedaIngresada: conversion.monedaDelPago,
         montoUsd: conversion.montoPagoUSD.toFixed(4),
         montoUsdAplicado: conversion.montoAplicarUSD.toFixed(2),
+        montoVes: montoVesCobrado,
+        equivalentes: {
+          USD: conversion.montoPagoUSD.toDecimalPlaces(2).toFixed(2),
+          VES: montoVesCobrado,
+        },
         tasaUsada: conversion.tasaUsada.toNumber(),
+        tasaInversa: conversion.tasaUsada.gt(0)
+          ? new Decimal(1).div(conversion.tasaUsada).toDecimalPlaces(6).toNumber()
+          : null,
         tasaDeFactura: conversion.monedaFactura === 'VES' ? Number(conversion.tasaDeFactura) : null,
       },
       cuenta: {

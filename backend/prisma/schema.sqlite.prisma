@@ -54,6 +54,7 @@ model Empresa {
   cotizaciones Cotizacion[]
   auditLogs    AuditLog[]
   cuentasPorCobrar CuentaPorCobrar[]
+  respaldos        RespaldoEmpresa[]
 
   @@map("empresas")
 }
@@ -138,6 +139,27 @@ model Cliente {
   @@map("clientes")
 }
 
+model Proveedor {
+  id          String   @id @default(uuid())
+  nombre      String
+  rif         String?
+  contacto   String?
+  telefono   String?
+  email      String?
+  categoria  String   @default("General")
+  notas      String?
+  empresaId  String?
+  activo     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  productos  ProductoProveedor[]
+
+  @@index([empresaId])
+  @@index([nombre])
+  @@map("proveedores")
+}
+
 model Producto {
   id          String  @id @default(uuid())
   sku         String
@@ -166,9 +188,10 @@ model Producto {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  empresa         Usuario          @relation("EmpresaProductos", fields: [empresaId], references: [id])
+  empresa         Usuario             @relation("EmpresaProductos", fields: [empresaId], references: [id])
   itemsFactura    ItemFactura[]
   itemsCotizacion ItemCotizacion[]
+  proveedores     ProductoProveedor[]
 
   @@unique([empresaId, sku])
   @@index([empresaId])
@@ -177,9 +200,36 @@ model Producto {
   @@map("productos")
 }
 
+model ProductoProveedor {
+  id                  String   @id @default(uuid())
+  empresaId           String
+  productoId          String
+  proveedorId         String
+  skuProveedor        String?
+  costoUnitario       Float
+  moneda              String   @default("USD")
+  unidadCompra        String   @default("UNIDAD")
+  factorConversion    Float    @default(1)
+  esPrincipal         Boolean  @default(false)
+  tiempoEntregaDias   Int?
+  notas               String?
+  ultimaActualizacion DateTime @default(now())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  producto  Producto  @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  proveedor Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+
+  @@unique([productoId, proveedorId])
+  @@index([empresaId])
+  @@index([productoId])
+  @@index([proveedorId])
+  @@map("productos_proveedores")
+}
+
 model Factura {
   id               String   @id @default(uuid())
-  numeroFactura    Int      @unique
+  numeroFactura    Int
   clienteId        String
   cliente          Cliente  @relation(fields: [clienteId], references: [id])
   usuarioId        String?
@@ -210,6 +260,8 @@ model Factura {
   cotizacionOrigen Cotizacion?
   cuentaPorCobrar  CuentaPorCobrar?
 
+  @@unique([empresaId, numeroFactura])
+  @@index([numeroFactura])
   @@index([fechaEmision])
   @@index([usuarioId])
   @@index([clienteId])
@@ -499,4 +551,43 @@ model GestionCobranza {
   @@index([empresaId])
   @@index([usuarioId])
   @@map("gestiones_cobranza")
+}
+
+model RespaldoEmpresa {
+  id           String   @id @default(uuid())
+  empresaRefId String
+  empresa      Empresa  @relation(fields: [empresaRefId], references: [id], onDelete: Cascade)
+  creadoPorId  String?
+  version      String
+  checksum     String
+  firma        String
+  alcance      String   @default("EMPRESA")
+  resumen      String?
+  estado       String   @default("GENERADO")
+  createdAt    DateTime @default(now())
+
+  migraciones MigracionRespaldo[]
+
+  @@index([empresaRefId])
+  @@index([estado])
+  @@map("respaldos_empresa")
+}
+
+model MigracionRespaldo {
+  id               String    @id @default(uuid())
+  token            String    @unique
+  respaldoId       String
+  respaldo         RespaldoEmpresa @relation(fields: [respaldoId], references: [id], onDelete: Cascade)
+  empresaOrigenId  String
+  empresaDestinoId String?
+  usuarioDestinoId String?
+  estado           String    @default("PENDIENTE")
+  expiraEn         DateTime
+  aplicadaEn       DateTime?
+  creadoPorId      String?
+  createdAt        DateTime  @default(now())
+
+  @@index([estado])
+  @@index([expiraEn])
+  @@map("migraciones_respaldo")
 }

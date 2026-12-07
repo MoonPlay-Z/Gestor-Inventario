@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/cambiar-contrasena.json",
+  "title": "Cambiar / restablecer contraseña",
+  "description": "El mínimo real depende de la ruta; verificar. Frontend ValidationRules.password=6 es UX.",
+  "type": "object",
+  "properties": {
+    "password": { "type": "string", "minLength": 4, "title": "Nueva contraseña", "x-endpoint-PUT-usuarios": "PUT /api/usuarios/:id { password } min4 ; no cambia username" },
+    "newPassword": { "type": "string", "minLength": 4, "title": "(admin reset Super Admin)", "x-endpoint": "PUT /api/activaciones/usuarios/:id/reset-password { newPassword } min4" },
+    "confirmarPassword": { "type": "string", "title": "Repetir", "x-solo-frontend": true, "x-igual-a": "password" }
+  },
+  "x-nota": "register-client usa 'password' min8. /api/usuarios POST min4. reset-password min4. No se envía 'confirmarPassword'.",
+  "x-backend-verificar": "nombre de campo + minLength real por ruta"
+}

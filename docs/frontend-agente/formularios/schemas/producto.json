@@ -1,0 +1,153 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/producto.json",
+  "title": "Crear / editar producto",
+  "type": "object",
+  "required": [
+    "nombre",
+    "precioVenta"
+  ],
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "minLength": 1,
+      "title": "Nombre"
+    },
+    "precioVenta": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "title": "Precio de venta (USD)"
+    },
+    "sku": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "title": "SKU",
+      "x-auto": "GET /api/productos/next-sku ; auto PROD-00001",
+      "x-unique": "[empresaId, sku]"
+    },
+    "descripcion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "imagenUrl": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unidadMedida": {
+      "type": "string",
+      "enum": [
+        "UNIDAD",
+        "KILOGRAMO",
+        "GRAMO",
+        "LITRO",
+        "MILILITRO",
+        "METRO",
+        "CENTIMETRO",
+        "BULTO",
+        "PAQUETE",
+        "CAJA",
+        "SACO",
+        "BOTELLA",
+        "LATA",
+        "DOCENA",
+        "MEDIA_DOCENA"
+      ],
+      "default": "UNIDAD"
+    },
+    "stockActual": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0
+    },
+    "stockMinimo": {
+      "type": "number",
+      "minimum": 0,
+      "default": 5
+    },
+    "costoCompra": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0
+    },
+    "tasaImpuesto": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 16,
+      "title": "IVA %"
+    },
+    "categoria": {
+      "type": "string",
+      "default": "General"
+    },
+    "activo": {
+      "type": "boolean",
+      "default": true
+    },
+    "esVentaPorPeso": {
+      "type": "boolean",
+      "default": false
+    },
+    "precioPorKilo": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "title": "Precio por kilo",
+      "x-requerido-si": "esVentaPorPeso",
+      "x-unidad": "KILOGRAMO|GRAMO"
+    },
+    "toleranciaPeso": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "esVentaPorPeso": {
+            "const": true
+          }
+        },
+        "required": [
+          "esVentaPorPeso"
+        ]
+      },
+      "then": {
+        "required": [
+          "precioPorKilo"
+        ],
+        "properties": {
+          "unidadMedida": {
+            "enum": [
+              "KILOGRAMO",
+              "GRAMO"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "x-endpoint": "POST /api/productos ; PUT /api/productos/:id",
+  "x-roles": [
+    "EMPRESA",
+    "INVENTARIO",
+    "SUPER_ADMIN"
+  ],
+  "x-no-empresaId": true,
+  "x-dinero": "decimal.js ; Prisma Decimal -> string ; no < > raw",
+  "x-peso": "precio real = precioPorKilo ; g -> kg/1000 ; COALESCE(NULLIF(precioPorKilo,0),precioVenta)",
+  "x-delete": "DELETE /api/productos/:id -> soft delete activo=false ; 204"
+}

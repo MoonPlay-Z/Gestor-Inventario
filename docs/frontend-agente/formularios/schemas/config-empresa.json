@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/config-empresa.json",
+  "title": "Configurar empresa",
+  "type": "object",
+  "properties": {
+    "nombre": { "type": "string" },
+    "rif": { "type": "string", "x-unique": true },
+    "direccion": { "type": ["string", "null"] },
+    "telefono": { "type": ["string", "null"] },
+    "email": { "type": ["string", "null"], "format": "email" },
+    "monedaSimbolo": { "type": ["string", "null"] },
+    "monedaCodigo": { "type": ["string", "null"] },
+    "tasaDolar": { "type": ["number", "null"], "minimum": 0, "title": "Tasa Bs/USD", "x-sin-default-36.5": true },
+    "tasaDolarModo": { "type": "string", "enum": ["AUTO", "MANUAL"], "default": "AUTO" },
+    "monedaBase": { "type": "string", "enum": ["USD", "EUR"], "default": "USD" },
+    "monedaExhibicion": { "type": "string", "enum": ["USD", "EUR", "VES"], "default": "USD" },
+    "activo": { "type": "boolean" }
+  },
+  "x-endpoint": "PUT /api/config/empresas/:id/config ; POST /api/config",
+  "x-roles": ["EMPRESA", "SUPER_ADMIN"],
+  "x-solo-EMPRESA": ["tasaDolar", "tasaDolarModo", "moneda*", "PUT tasa"],
+  "x-no-empresaId": true,
+  "x-backend-verificar": "campos exactos PUT/POST",
+  "x-no-afecta-otras-empresas": true
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/anular-factura.json",
+  "title": "Anular factura",
+  "type": "object",
+  "required": ["confirmacion", "motivo", "descripcion"],
+  "properties": {
+    "confirmacion": { "type": "string", "const": "anular", "title": "Escribe 'anular' para confirmar" },
+    "motivo": {
+      "type": "string",
+      "enum": ["ERROR_DIGITACION","DEVOLUCION_MERCANCIA","ERROR_PRECIO_TASA","CLIENTE_DESISTIO","FRAUDE_INCONSISTENCIA","CAMBIO_PRODUCTO","DUPLICADO","OTRO"],
+      "title": "Motivo"
+    },
+    "descripcion": { "type": "string", "minLength": 10, "maxLength": 500, "title": "Justificación detallada" },
+    "codigoAnulacion": { "type": ["string", "null"], "title": "Código de supervisor", "x-requerido-si-rol": "CAJA", "x-igual-a": "VOID_CODE (def. 1234)" }
+  },
+  "x-endpoint": "PATCH /api/facturas/:id/anular",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-denegado": ["INVENTARIO", "VISOR"],
+  "x-efectos": ["estado=VOIDED","restaura stock","anula pagos","borra CxC","auditoría"],
+  "x-compat": "motivo texto libre len>=10 -> OTRO + descripcion",
+  "x-confirmacion-minuscula": true
+}

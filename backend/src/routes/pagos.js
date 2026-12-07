@@ -3,6 +3,7 @@ const router  = express.Router();
 const prisma = require('../db/prisma');
 const { Decimal } = require('decimal.js');
 const { createValidationError, createBusinessError } = require('../middleware/errorHandler');
+const { idempotenciaMemoria } = require('../middleware/idempotenciaMemoria');
 const { requireRole } = require('../middleware/auth');
 const { paginate, paginatedResponse } = require('../utils/pagination');
 const {
@@ -246,7 +247,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // POST /api/pagos — Registrar pago (transacción atómica)
-router.post('/', async (req, res, next) => {
+router.post('/', idempotenciaMemoria, async (req, res, next) => {
   try {
     const { facturaId, monto, metodoPago, monedaPago, referenciaTransaccion, fechaPago, notas } = req.body;
 

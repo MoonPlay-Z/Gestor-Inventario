@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/aprobar-activacion.json",
+  "title": "Aprobar solicitud de activación",
+  "type": "object",
+  "properties": {
+    "meses": { "type": "integer", "minimum": 1, "maximum": 12, "title": "Meses (1-12)" },
+    "lifetime": { "type": "boolean", "title": "Vitalicio" },
+    "notas": { "type": ["string", "null"] }
+  },
+  "x-endpoint": "PUT /api/activaciones/:id/aprobar",
+  "x-roles": ["SUPER_ADMIN"],
+  "x-efecto": "activa empresa ; suma a periodo restante ; revisadoPor/revisadoEn",
+  "x-meses-o-lifetime": true,
+  "x-backend-verificar": "nombre exacto (meses vs duracion; lifetime)"
+}

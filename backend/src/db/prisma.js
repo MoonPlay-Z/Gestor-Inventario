@@ -30,6 +30,16 @@ if (isSqlite) {
 
 const prisma = global.__prisma || new Prisma(prismaOptions);
 
+// El pooler de Neon cierra conexiones inactivas. Un ping periódico mantiene el
+// pool caliente para que la primera petición tras una pausa no reutilice una
+// conexión cerrada (prisma:error "Error in PostgreSQL connection: Closed").
+if (!isSqlite && process.env.DATABASE_URL?.includes('-pooler')) {
+  const ping = () => { void prisma.$queryRaw`SELECT 1`.catch(() => {}); };
+  ping();
+  const keepAlive = setInterval(ping, 60 * 1000);
+  keepAlive.unref();
+}
+
 if (isSqlite && !global.__sqliteNumericMiddleware) {
   const numericFields = new Set([
     'precioVenta', 'costoCompra', 'tasaImpuesto', 'stockActual', 'stockMinimo',
@@ -38,7 +48,7 @@ if (isSqlite && !global.__sqliteNumericMiddleware) {
     'impuestoLinea', 'totalLinea', 'monto', 'montoInicial', 'montoFinal',
     'montoOriginal', 'montoCobrado', 'montoPendiente', 'tasaBCV',
     'ingresosEfectivo', 'ingresosBanco', 'ingresosEfectivoVES', 'ingresosBancoVES',
-    'precioUnitario',
+    'precioUnitario', 'costoUnitario', 'factorConversion',
   ]);
   const convert = (value, key) => {
     if (value instanceof Date) return value;

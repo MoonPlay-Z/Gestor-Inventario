@@ -78,7 +78,7 @@ function errorHandler(err, req, res, next) {
   }
 
   if (err.type === 'BUSINESS_ERROR') {
-    return res.status(400).json({
+    return res.status(err.status || 400).json({
       error: 'Error de negocio',
       code: err.code || 'BUSINESS_ERROR',
       message: err.message,
@@ -119,6 +119,10 @@ function createBusinessError(message, details = {}) {
   const err = new Error(message);
   err.type = 'BUSINESS_ERROR';
   err.code = details.code || 'BUSINESS_ERROR';
+  // Algunos conflictos (p. ej. stock agotado por otra caja) deben devolver 409
+  // para que el cliente pueda distinguirlos de un error de validación y no
+  // reintentar a ciegas.
+  if (details.status) err.status = details.status;
   err.details = details;
   return err;
 }

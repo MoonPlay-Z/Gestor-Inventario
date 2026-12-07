@@ -6,7 +6,7 @@ const jwt = require('jsonwebtoken');
 const { JWT_SECRET, authMiddleware } = require('../middleware/auth');
 const { createValidationError } = require('../middleware/errorHandler');
 const { loginLimiter, registerLimiter } = require('../middleware/rateLimiter');
-const { METODOS_PAGO_SAAS, enviarNotificacionPago } = require('../config/metodosPago');
+const { METODOS_PAGO_SAAS, WHATSAPP_NUMERO_SISTEMA, enviarNotificacionPago, enviarNotificacionWhatsApp } = require('../config/metodosPago');
 const { getRegistrationMetadata } = require('../utils/registrationMetadata');
 const { resolverEmpresaRefId } = require('../utils/empresaContext');
 const { registrar: registrarBitacora } = require('../services/bitacora');
@@ -531,7 +531,7 @@ router.post('/reportar-pago', registerLimiter, authMiddleware, async (req, res, 
       return res.status(401).json({ error: 'No autorizado' });
     }
 
-    const { metodoPago, referencia, plan = 'monthly' } = req.body;
+    const { metodoPago, referencia, plan = 'monthly', whatsapp, nombreEmpresa, dataUrlComprobante, montoHecho, telefonoEmisor } = req.body;
     if (!referencia?.trim()) throw createValidationError('El número de referencia es obligatorio');
     if (!metodoPago?.trim()) throw createValidationError('El método de pago es obligatorio');
 
@@ -553,6 +553,17 @@ router.post('/reportar-pago', registerLimiter, authMiddleware, async (req, res, 
       ? targetUser.empresa
       : targetUser;
 
+    // Guardar la imagen del comprobante si se proporcionó (formato data:image/...;base64)
+    let urlComprobante = null;
+    if (dataUrlComprobante) {
+      const { guardarComprobante } = require('../utils/comprobantes');
+      const { url } = await guardarComprobante(dataUrlComprobante);
+      urlComprobante = url;
+    }
+
+    const empresaReportada = nombreEmpresa?.trim() || titular.empresaRef?.nombre || titular.nombre;
+    const whatsappSistema = WHATSAPP_NUMERO_SISTEMA || METODOS_PAGO_SAAS.venezuela?.telefono;
+
     // Registrar solicitud de activación en estado PENDIENTE
     const solicitud = await prisma.solicitudActivacion.create({
       data: {
@@ -560,6 +571,9 @@ router.post('/reportar-pago', registerLimiter, authMiddleware, async (req, res, 
         plan,
         metodoPago: metodoPago.trim(),
         referencia: referencia.trim(),
+        whatsapp: whatsappSistema || whatsapp || undefined,
+        nombreEmpresa: empresaReportada || undefined,
+        imagenComprobante: urlComprobante || undefined,
         estado: 'PENDIENTE'
       }
     });
@@ -571,21 +585,54 @@ router.post('/reportar-pago', registerLimiter, authMiddleware, async (req, res, 
       notificacion = await enviarNotificacionPago({
         usuarioId: titular.id,
         username: titular.username,
-        nombreEmpresa: titular.empresaRef?.nombre || titular.nombre,
+        nombreEmpresa: empresaReportada,
         metodoPago: metodoPago.trim(),
         referencia: referencia.trim(),
-        plan
+        plan,
+        montoHecho,
+        telefonoEmisor
       });
     } catch (notifErr) {
       console.warn('[WARN] No se pudo enviar notificación por correo:', notifErr.message);
     }
 
+    // Construir notificación por WhatsApp hacia el número del sistema.
+    let notificacionWhatsApp = { enviado: false };
+    try {
+      notificacionWhatsApp = await enviarNotificacionWhatsApp({
+        solicitudId: solicitud.id,
+        telefonoReceptor: whatsappSistema,
+        telefonoEmisor,
+        referencia: referencia.trim(),
+        metodoPago: metodoPago.trim(),
+        montoHecho,
+        plan,
+        nombreEmpresa: empresaReportada,
+        username: titular.username,
+        tieneComprobante: !!solicitud.imagenComprobante,
+      });
+    } catch (notifWErr) {
+      console.warn('[WARN] No se pudo enviar notificación por WhatsApp:', notifWErr.message);
+    }
+
     res.json({
       message: 'Pago reportado exitosamente. Tu solicitud está en proceso de verificación.',
       solicitudId: solicitud.id,
+      whatsappUrl: notificacionWhatsApp?.waUrl || null,
+      whatsappReceptor: notificacionWhatsApp?.receptor || null,
       notificacion: notificacion?.enviado
         ? `Comprobante enviado a ${METODOS_PAGO_SAAS.correoNotificacion}`
-        : 'Solicitud registrada. El administrador la revisará en el panel.'
+        : 'Solicitud registrada. El administrador la revisará en el panel.',
+      notificacionWhatsApp: notificacionWhatsApp?.enviado
+        ? `WhatsApp enviado a ${notificacionWhatsApp.receptor}`
+        : `Solicitud preparada para WhatsApp (${notificacionWhatsApp?.receptor || whatsappSistema})`,
+      datosAdicionales: {
+        whatsapp: solicitud.whatsapp,
+        nombreEmpresa: solicitud.nombreEmpresa,
+        tieneComprobante: !!solicitud.imagenComprobante,
+        telefonoEmisor: telefonoEmisor || undefined,
+        montoHecho: montoHecho ?? undefined
+      }
     });
   } catch (err) {
     next(err);

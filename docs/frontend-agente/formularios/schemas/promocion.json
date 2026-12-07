@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/promocion.json",
+  "title": "Crear / editar promoción SaaS",
+  "type": "object",
+  "required": ["codigo", "titulo"],
+  "properties": {
+    "codigo": { "type": "string", "minLength": 1, "x-unique": true },
+    "titulo": { "type": "string", "minLength": 1 },
+    "descripcion": { "type": ["string", "null"] },
+    "descuentoPorc": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+    "diasExtraTrial": { "type": "integer", "minimum": 0, "default": 0 },
+    "planDestino": { "type": ["string", "null"] },
+    "usosMaximos": { "type": "integer", "minimum": 0, "default": 100 },
+    "fechaFin": { "type": ["string", "null"], "format": "date-time" },
+    "activo": { "type": "boolean", "default": true }
+  },
+  "x-endpoint": "POST /api/activaciones/promociones ; PUT /api/activaciones/promociones/:id",
+  "x-roles": ["SUPER_ADMIN"],
+  "x-usosActuales": "no enviar (servidor)"
+}

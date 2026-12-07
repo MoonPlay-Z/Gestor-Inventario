@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/anular-pago.json",
+  "title": "Anular pago (lógica, nunca borrar)",
+  "type": "object",
+  "required": ["motivo", "descripcion", "confirmacion"],
+  "properties": {
+    "motivo": { "type": "string", "enum": ["FRAUDE", "ERROR_MONTO", "COBRO_DUPLICADO", "DEVOLUCION", "OTRO"] },
+    "descripcion": { "type": "string", "minLength": 10, "maxLength": 500, "title": "Descripción de la anulación" },
+    "confirmacion": { "type": "string", "const": "anular", "title": "Escribe 'anular' exactamente" },
+    "codigoAnulacion": { "type": ["string", "null"], "title": "Código de supervisor", "x-requerido-si-rol": "CAJA", "x-igual-a": "VOID_CODE (def. 1234)" }
+  },
+  "x-endpoint": "PATCH /api/pagos/:id/anular",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-estado": "ANULADO ; no se borra ; DELETE->405",
+  "x-recalcula": "sumarPagosNormalizados pagos ACTIVO ; PARTIALLY_PAID/PENDING ; CxC",
+  "x-recuperacion-cxc": "pago contado anulado por FRAUDE + saldo -> crea CxC automática",
+  "x-no-pago-factura-anulada": true,
+  "x-repetible": "yaAnulado seguro"
+}

@@ -26,8 +26,18 @@ if (esProduccion && (!auditUrl || isSqlite)) {
     url = `file:${sqlitePath}`;
   }
 
-  module.exports = new PrismaClient({
+  const clienteAuditoria = new PrismaClient({
     datasources: { db: { url } },
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
+  module.exports = clienteAuditoria;
+
+  // Misma razón que en db/prisma.js: evitar conexiones inactivas cerradas por
+  // el pooler de Neon en la base de auditoría.
+  if (!isSqlite && auditUrl?.includes('-pooler')) {
+    const ping = () => { void clienteAuditoria.$queryRaw`SELECT 1`.catch(() => {}); };
+    ping();
+    const keepAlive = setInterval(ping, 60 * 1000);
+    keepAlive.unref();
+  }
 }

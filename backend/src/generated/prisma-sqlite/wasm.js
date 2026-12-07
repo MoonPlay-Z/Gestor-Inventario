@@ -189,6 +189,21 @@ exports.Prisma.ClienteScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.ProveedorScalarFieldEnum = {
+  id: 'id',
+  nombre: 'nombre',
+  rif: 'rif',
+  contacto: 'contacto',
+  telefono: 'telefono',
+  email: 'email',
+  categoria: 'categoria',
+  notas: 'notas',
+  empresaId: 'empresaId',
+  activo: 'activo',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.ProductoScalarFieldEnum = {
   id: 'id',
   sku: 'sku',
@@ -207,6 +222,24 @@ exports.Prisma.ProductoScalarFieldEnum = {
   categoria: 'categoria',
   activo: 'activo',
   empresaId: 'empresaId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ProductoProveedorScalarFieldEnum = {
+  id: 'id',
+  empresaId: 'empresaId',
+  productoId: 'productoId',
+  proveedorId: 'proveedorId',
+  skuProveedor: 'skuProveedor',
+  costoUnitario: 'costoUnitario',
+  moneda: 'moneda',
+  unidadCompra: 'unidadCompra',
+  factorConversion: 'factorConversion',
+  esPrincipal: 'esPrincipal',
+  tiempoEntregaDias: 'tiempoEntregaDias',
+  notas: 'notas',
+  ultimaActualizacion: 'ultimaActualizacion',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -447,7 +480,9 @@ exports.Prisma.ModelName = {
   RolPermiso: 'RolPermiso',
   AuditLog: 'AuditLog',
   Cliente: 'Cliente',
+  Proveedor: 'Proveedor',
   Producto: 'Producto',
+  ProductoProveedor: 'ProductoProveedor',
   Factura: 'Factura',
   ItemFactura: 'ItemFactura',
   Pago: 'Pago',

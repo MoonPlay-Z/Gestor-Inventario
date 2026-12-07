@@ -259,11 +259,20 @@ router.post('/', async (req, res, next) => {
       });
     });
 
+    // Convertir a la moneda de exhibición igual que en GET /. `convertirCot`
+    // solo existe en el closure de GET /, así que llamarlo aquí lanzaba
+    // ReferenceError después de crear la cotización (la transacción ya hizo
+    // commit y el cliente recibía un 500 engañoso).
+    const empresaRefIdCreacion = await getEmpresaRefId(req);
+    const exhibicionCreacion = await monedaExhibicionPorEmpresa(empresaRefIdCreacion);
+    const convertirCotCreacion = (monto, monedaOrigen) =>
+      convertirMoneda(monto, monedaOrigen, exhibicionCreacion, empresaRefIdCreacion);
+
     res.status(201).json({
       ...cotizacion,
-      subtotal: (await convertirCot(cotizacion.subtotal, cotizacion.moneda)).toFixed(2),
-      impuestoTotal: (await convertirCot(cotizacion.impuestoTotal, cotizacion.moneda)).toFixed(2),
-      total: (await convertirCot(cotizacion.total, cotizacion.moneda)).toFixed(2),
+      subtotal: (await convertirCotCreacion(cotizacion.subtotal, cotizacion.moneda)).toFixed(2),
+      impuestoTotal: (await convertirCotCreacion(cotizacion.impuestoTotal, cotizacion.moneda)).toFixed(2),
+      total: (await convertirCotCreacion(cotizacion.total, cotizacion.moneda)).toFixed(2),
     });
   } catch (err) {
     next(err);
@@ -416,7 +425,7 @@ router.post('/:id/convert', async (req, res, next) => {
         throw createBusinessError('La cotización ya fue convertida a factura');
       }
 
-      const numeroFactura = await obtenerSiguienteNumeroFactura(tx);
+      const numeroFactura = await obtenerSiguienteNumeroFactura(tx, empresaRefId);
       const nuevaFactura = await tx.factura.create({
         data: {
           numeroFactura,
