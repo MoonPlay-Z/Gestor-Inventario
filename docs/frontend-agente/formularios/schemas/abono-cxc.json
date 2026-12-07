@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/abono-cxc.json",
+  "title": "Abono a cuenta por cobrar",
+  "type": "object",
+  "required": ["monto", "metodoPago"],
+  "properties": {
+    "monto": { "type": "number", "exclusiveMinimum": 0, "x-no-sobrepago": "<= montoPendiente + 0.005" },
+    "metodoPago": {
+      "type": "string",
+      "enum": ["TARJETA_DEBITO","TARJETA_CREDITO","EFECTIVO_VES","TRANSFERENCIA","PAGO_MOVIL","BIOPAGO","BINANCE","EFECTIVO_USD","CASHEA","CASH","BANK_TRANSFER","CREDIT_CARD","MOBILE_PAYMENT"],
+      "x-no": "FINANCIAMIENTO"
+    },
+    "monedaPago": { "type": "string", "enum": ["USD", "EUR", "VES"], "default": "USD" },
+    "referenciaTransaccion": { "type": ["string", "null"], "x-requerido-si": "requiereReferencia(metodoPago)" },
+    "fechaPago": { "type": ["string", "null"], "format": "date-time" },
+    "notas": { "type": ["string", "null"] }
+  },
+  "x-endpoint": "POST /api/cxc/:id/pago",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-moneda": "monto base ; VES -> /tasa ; pagoAUsd ; CxC montos siempre base",
+  "x-monedas-pago": ["USD", "EUR", "VES"],
+  "x-tolerancia": "0.005 USD ; cap ; PAID/PARTIALLY_PAID",
+  "x-no-paid": true,
+  "x-METODOS_PAGO_CXC": "METODOS_PAGO_POS sin FINANCIAMIENTO",
+  "x-dinero": "decimal.js"
+}

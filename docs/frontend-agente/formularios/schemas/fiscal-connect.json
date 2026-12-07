@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/fiscal-connect.json",
+  "title": "Conectar impresora fiscal",
+  "type": "object",
+  "properties": {},
+  "x-endpoint": "POST /api/fiscal/connect",
+  "x-roles": ["EMPRESA", "SUPER_ADMIN"],
+  "x-hardware": "serialport ; verificar config exacta en backend/src/routes/fiscal.js",
+  "x-backend-verificar": "campos exactos (puerto, baud, modelo...)",
+  "x-no-bloquea-venta": "factura ya emitida ; error fiscal separado",
+  "x-nota": "Shape no fijada aquí; verificar router y GET /api/fiscal/config"
+}

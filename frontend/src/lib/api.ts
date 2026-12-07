@@ -19,6 +19,10 @@ import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 
 export const API_URL = import.meta.env['VITE_API_URL'] || '/api';
 
+/** API key del ecosistema B2B (App Empresa → backend). Se expone al navegador
+ *  solo para el middleware de la app externa; las rutas internas no la usan. */
+export const getB2BApiKey = () => import.meta.env['VITE_B2B_API_KEY'] || '';
+
 export const TOKEN_KEY = 'token';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
 export const USER_KEY = 'user';
@@ -64,6 +68,17 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+// Adjunta el access token vigente a cada petición. Sin este interceptor toda
+// llamada autenticada salía sin `Authorization`, recibía 401 y dependía de un
+// refresh + reintento para funcionar.
+api.interceptors.request.use((config) => {
+  if (typeof window !== 'undefined') {
+    const token = window.localStorage.getItem(TOKEN_KEY);
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
@@ -98,24 +113,30 @@ api.interceptors.response.use(
       );
     }
 
-    if (error.response?.status === 403) {
-      const data = (error.response.data ?? {}) as
-        | { error?: string; message?: string; code?: string; fields?: Record<string, string>; details?: unknown }
-        | undefined;
-      const safeData = data || {};
-      if (safeData.code === 'PAYMENT_REQUIRED') {
-        dispatchAuthEvent('subscription:expired');
-        throw new ApiError(
-          safeData.message || 'Debe cancelar la mensualidad para continuar utilizando el sistema.',
-          403,
-          undefined,
-          'PAYMENT_REQUIRED',
-          safeData,
-        );
-      }
+    const data = (error.response.data ?? {}) as
+      | { error?: string; message?: string; code?: string; fields?: Record<string, string>; details?: unknown }
+      | undefined;
+    const safeData = data || {};
+    const statusCode = error.response.status;
+
+    if (statusCode === 403 && safeData.code === 'PAYMENT_REQUIRED') {
+      dispatchAuthEvent('subscription:expired');
+      throw new ApiError(
+        safeData.message || 'Debe cancelar la mensualidad para continuar utilizando el sistema.',
+        403,
+        undefined,
+        'PAYMENT_REQUIRED',
+        safeData,
+      );
     }
 
-    return Promise.reject(error);
+    throw new ApiError(
+      safeData.message || safeData.error || `Ha ocurrido un error inesperado (HTTP ${statusCode})`,
+      statusCode,
+      safeData.fields,
+      safeData.code,
+      safeData,
+    );
   },
 );
 
@@ -304,12 +325,18 @@ export type FacturaListRow = {
   items?: Array<{
     id?: string;
     descripcionHistorica?: string;
+    unidadMedida?: string | null;
     cantidad?: string | number;
+    precioUnitarioHistorico?: string;
+    tasaImpuestoAplicada?: string | number;
+    subtotalLinea?: string;
+    impuestoLinea?: string;
     totalLinea?: string;
     producto?: { id?: string; sku?: string; nombre?: string } | null;
   }>;
   pagosAnulados?: Array<Record<string, any>>;
   observaciones?: string | null;
+  _count?: { items?: number };
 };
 
 export type FacturaDetalle = FacturaListRow & {
@@ -373,7 +400,55 @@ export type CajaStatus = {
   ingresosBancoVES?: string;
   estado?: string;
   observaciones?: string | null;
+  arqueoDetalle?: string | null;
   usuario?: { id: string; username: string; nombre: string; rol?: string } | null;
+};
+
+/** Fila del desglose por método de pago devuelta por GET /caja/preview. */
+export type PagoPorMetodo = {
+  metodo: string;
+  metodoNormalizado: string;
+  label: string;
+  moneda: 'USD' | 'VES' | string;
+  /** Normalizado a USD con la tasa correcta (tasa de factura o de empresa). */
+  totalUSD: string;
+  /** Monto original en bolívares (0 cuando el pago fue en USD). */
+  totalVES: string;
+  /** Monto en la moneda original del pago. */
+  totalOriginal: string;
+  cantidad: number;
+  conReferencia: number;
+  requiereReferencia: boolean;
+  esFinanciamiento: boolean;
+  esEfectivo: boolean;
+};
+
+export type CajaPreview = {
+  caja: CajaStatus & { montoInicialVES?: string };
+  montoInicialUSD: string;
+  montoInicialVES: string;
+  fondoInicialVES: number;
+  desglose: {
+    efectivo: string;
+    pagoMovil: string;
+    punto: string;
+    transferencia: string;
+  };
+  desgloseVES: {
+    efectivo: string;
+    pagoMovil: string;
+    punto: string;
+    transferencia: string;
+  };
+  porMetodo: PagoPorMetodo[];
+  ingresosEfectivoUSD: string;
+  ingresosBancoUSD: string;
+  totalIngresosUSD: string;
+  montoEsperadoCajaUSD: string;
+  totalTransacciones: number;
+  tasaCambio: number;
+  efectivoRecibido: { USD: string; VES: string };
+  verificados: { totalConReferencia: number };
 };
 
 export type Producto = {
@@ -396,6 +471,14 @@ export type Producto = {
   precioUsd?: string;
   precioVes?: string;
   tasaCambio?: number;
+  imagenUrl?: string | null;
+  /** Precio por kilo ya convertido por el backend (venta por peso). */
+  precioPorKiloUsd?: string | null;
+  precioPorKiloVes?: string | null;
+  /** Campos del endpoint lookup/:codigo */
+  precioBase?: string;
+  precioExhibicion?: string;
+  tasaBcv?: number;
 };
 
 export type ProductoMetricas = {
@@ -411,6 +494,105 @@ export type ProductoMetricas = {
   productosStockNegativo: number;
   productosInactivosConStock: number;
   valorInactivos: string;
+};
+
+/** Validaciones de calidad de datos devueltas por GET /productos/integridad. */
+export type ValidacionInventario = {
+  codigo: string;
+  titulo: string;
+  descripcion: string;
+  severidad: "critica" | "alta" | "media" | "baja";
+  cantidad: number;
+  datos: Array<Record<string, any>>;
+};
+
+export type ProductoIntegridad = {
+  resumen: {
+    totalProductos: number;
+    productosActivos: number;
+    productosInactivos: number;
+    totalAlertas: number;
+    porSeveridad: { critica: number; alta: number; media: number; baja: number };
+    estadoGeneral: string;
+  };
+  validaciones: ValidacionInventario[];
+  timestamp: string;
+};
+
+/** Alertas de pricing devueltas por GET /productos/alertas. */
+export type ProductoAlertas = {
+  conIva: Array<{
+    id: string;
+    sku: string;
+    nombre: string;
+    tasaImpuesto: number;
+    precioVenta: number;
+    costoCompra: number;
+    unidadMedida: string;
+  }>;
+  costoMayorAVenta: Array<{
+    id: string;
+    sku: string;
+    nombre: string;
+    tasaImpuesto: number;
+    precioVenta: number;
+    precioReal: number;
+    costoCompra: number;
+    unidadMedida: string;
+    diferencia: number;
+  }>;
+};
+
+/** Resultado del dry-run de POST /backup/validar (nunca modifica datos). */
+export type ValidacionRespaldo = {
+  valido: boolean;
+  errores: string[];
+  advertencias: string[];
+  resumen: Record<string, number>;
+  version: string | null;
+  generadoEn: string | null;
+  checksumValido: boolean;
+  firmaValida: boolean;
+  tenantCoincide: boolean;
+  alcance: "EMPRESA" | "GLOBAL";
+  tenantRespaldo: {
+    empresaRefId?: string | null;
+    usuarioPadreId?: string | null;
+    nombre?: string | null;
+    alcance?: string;
+  } | null;
+  nombreEmpresaRespaldo: string | null;
+  empresaSesion: {
+    nombre: string | null;
+    empresaRefId: string | null;
+    esSuperAdmin: boolean;
+  };
+};
+
+export type RespuestaImportacion = {
+  message: string;
+  resumen: Record<string, number>;
+  conteos: Record<string, number>;
+  version: string;
+  tenant: { nombre: string | null; empresaRefId: string | null };
+};
+
+export type RespaldoServidor = {
+  id: string;
+  empresaRefId: string;
+  version: string;
+  checksum: string;
+  firma: string;
+  alcance: string;
+  estado: string;
+  createdAt: string;
+};
+
+export type PaqueteMigracion = {
+  token: string;
+  expiraEn: string;
+  paquete: Record<string, any>;
+  message: string;
 };
 
 export type Cliente = {
@@ -438,6 +620,78 @@ export type Proveedor = {
   activo?: boolean;
   createdAt?: string;
   updatedAt?: string;
+  _count?: { productos?: number };
+};
+
+export type ProductoProveedorOferta = {
+  id: string;
+  productoId: string;
+  proveedorId: string;
+  skuProveedor?: string | null;
+  costoUnitario: string;
+  moneda: 'USD' | 'VES' | string;
+  unidadCompra: string;
+  factorConversion: string;
+  costoPorUnidadOriginal: string;
+  costoUnitarioUSD: string;
+  costoUnitarioUSDPreciso: string;
+  esPrincipal: boolean;
+  tiempoEntregaDias?: number | null;
+  notas?: string | null;
+  ultimaActualizacion?: string | null;
+  margenEstimadoUSD: string;
+  margenEstimadoPct: string;
+  esMejorPrecio: boolean;
+  diferenciaVsMejorUSD: string;
+  proveedor?: {
+    id: string;
+    nombre: string;
+    rif?: string | null;
+    telefono?: string | null;
+    activo?: boolean;
+  };
+  producto?: {
+    id: string;
+    sku: string;
+    nombre: string;
+    categoria: string;
+    unidadMedida: string;
+    esVentaPorPeso: boolean;
+    precioVenta: string;
+    precioPorKilo?: string | null;
+    costoCompra: string;
+    stockActual: string;
+  };
+};
+
+export type ComparacionProductoItem = {
+  producto: {
+    id: string;
+    sku: string;
+    nombre: string;
+    categoria: string;
+    unidadMedida: string;
+    esVentaPorPeso: boolean;
+    precioVenta: string;
+    costoCompra: string;
+    stockActual: string;
+  };
+  cantidadProveedores: number;
+  mejorPrecioUSD: string | null;
+  peorPrecioUSD: string | null;
+  ahorroUSD: string;
+  ahorroPct: string;
+  ofertas: ProductoProveedorOferta[];
+};
+
+export type ComparacionPreciosResponse = {
+  tasaCambio: number;
+  resumen: {
+    totalProductosComparados: number;
+    productosConMultiples: number;
+    ahorroPotencialTotalUSD: string;
+  };
+  data: ComparacionProductoItem[];
 };
 
 export type EstadoTasa = {
@@ -479,6 +733,26 @@ export type ReporteVentas = {
   comparacionSubtotal?: string | null;
 };
 
+export type ReporteVentasDetalle = {
+  periodo: string;
+  etiqueta: string;
+  moneda: string;
+  totalIngresos: string;
+  gananciaTotal: string | null;
+  facturasConCosto: number;
+  facturasSinCosto: number;
+  productosConPerdida: Array<Record<string, any>>;
+  detalle: Array<Record<string, any>>;
+  paginacion: { page: number; limit: number; total: number; totalPages: number };
+};
+
+export type ReporteImpuestos = {
+  periodo: string;
+  totalImpuestos: string;
+  baseImponible: string;
+  tasaEfectiva: string;
+};
+
 export type ReporteGanancias = {
   periodo: string;
   etiqueta: string;
@@ -506,6 +780,8 @@ export type Usuario = {
 
 export type BitacoraEntry = {
   id: string;
+  /** El backend devuelve `creadoEn` desde la auditoría (ver routes/bitacora.js). */
+  creadoEn?: string;
   fecha?: string;
   createdAt?: string;
   categoria: string;
@@ -515,6 +791,22 @@ export type BitacoraEntry = {
   usuario?: { id?: string; username?: string; nombre?: string } | null;
   datosAnteriores?: unknown;
   datosNuevos?: unknown;
+};
+
+/** Resultado de la verificación de cadena de hashes de la bitácora (GET /api/bitacora/integridad). */
+export type IntegridadBitacora = {
+  valido: boolean;
+  registroId?: string | null;
+  motivo?: string | null;
+  registrosVerificados?: number;
+  limite?: number;
+};
+
+export type Permiso = {
+  id: string;
+  modulo: string;
+  accion: string;
+  descripcion?: string | null;
 };
 
 export type Cotizacion = {
@@ -565,10 +857,12 @@ export const API = {
       ingresosHistorico: Array<Record<string, any>>;
     }>(`/dashboard?periodo=${periodo}`),
 
-  getCajaStatus: () => request<CajaStatus>('/caja/status'),
-
   emitirFactura: (data: Record<string, any>) =>
     request<Record<string, any>>('/facturas', { method: 'POST', body: data }),
+
+  /** Consulta un intento de venta por su requestId SIN reenviar el POST. */
+  consultarIntentoVenta: (requestId: string) =>
+    request<Record<string, any>>(`/facturas/por-request/${encodeURIComponent(requestId)}`),
 
   getFacturas: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params ?? {}).toString();
@@ -586,6 +880,13 @@ export const API = {
       codigoAnulacion?: string | undefined;
     },
   ) => request<FacturaDetalle>(`/facturas/${id}/anular`, { method: 'PATCH', body: data }),
+
+  // Facturas de prueba (códigos tipo "#000123"): lookup y edición de escenarios.
+  getFacturaPrueba: (codigo: string) =>
+    request<Record<string, any>>(`/facturas-pruebas?codigo=${encodeURIComponent(codigo)}`),
+
+  editarFacturaPrueba: (id: string, data: Record<string, any>) =>
+    request<Record<string, any>>(`/facturas-pruebas/${id}`, { method: 'PUT', body: data }),
 
   getPagos: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params ?? {}).toString();
@@ -607,6 +908,20 @@ export const API = {
     },
   ) => request<Record<string, any>>(`/pagos/${id}/anular`, { method: 'PATCH', body: data }),
 
+  /** Registra un pago contra una factura (transacción atómica; idempotencia por requestId). */
+  registrarPago: (facturaId: string, data: Record<string, any>) =>
+    request<{ pago: Record<string, any>; factura: Record<string, any> }>(`/pagos`, {
+      method: 'POST',
+      body: { facturaId, ...data },
+    }),
+
+  /** Backfill de tasas BCV en pagos históricos que quedaron sin tasa registrada. */
+  backfillTasaBcv: () =>
+    request<{ actualizados: number; sinDatos: number; total: number }>('/pagos/backfill-tasa-bcv', {
+      method: 'POST',
+      body: {},
+    }),
+
   abrirCaja: (data: {
     montoInicialUSD: string;
     montoInicialVES?: string | undefined;
@@ -616,9 +931,20 @@ export const API = {
   cerrarCaja: (data: {
     montoFinal?: string | undefined;
     observaciones?: string | undefined;
+    arqueoDetalle?: Record<string, any> | undefined;
+    /** EMPRESA puede cerrar el turno de un cajero; CAJA siempre es el propio. */
+    usuarioId?: string | undefined;
   }) => request<CajaStatus>('/caja/close', { method: 'POST', body: data }),
 
-  getCajaPreview: () => request<Record<string, any>>('/caja/preview'),
+  getCajaStatus: (params?: { usuarioId?: string }) => {
+    const qs = new URLSearchParams(params ?? {}).toString();
+    return request<CajaStatus>(`/caja/status${qs ? `?${qs}` : ''}`);
+  },
+
+  getCajaPreview: (params?: { usuarioId?: string }) => {
+    const qs = new URLSearchParams(params ?? {}).toString();
+    return request<CajaPreview>(`/caja/preview${qs ? `?${qs}` : ''}`);
+  },
 
   getCajaHistorial: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params ?? {}).toString();
@@ -632,12 +958,22 @@ export const API = {
 
   getProductoMetricas: () => request<ProductoMetricas>('/productos/metricas'),
 
+  getProductoIntegridad: () => request<ProductoIntegridad>('/productos/integridad'),
+
+  getProductoAlertas: () => request<ProductoAlertas>('/productos/alertas'),
+
   getProducto: (id: string) => request<Producto>(`/productos/${id}`),
+
+  getProductoProveedores: (id: string) =>
+    request<{ tasaCambio: number } & ComparacionProductoItem>(`/productos/${id}/proveedores`),
 
   lookupProducto: (codigo: string) =>
     request<Producto>(`/productos/lookup/${encodeURIComponent(codigo)}`),
 
   getCategorias: () => request<string[]>('/productos/categorias'),
+
+  /** Siguiente SKU del correlativo del servidor (GET /productos/next-sku). */
+  getNextSku: () => request<{ sku: string }>('/productos/next-sku'),
 
   crearProducto: (data: Record<string, any>) =>
     request<Producto>('/productos', { method: 'POST', body: data }),
@@ -675,6 +1011,45 @@ export const API = {
   eliminarProveedor: (id: string) =>
     request<void>(`/proveedores/${id}`, { method: 'DELETE' }),
 
+  eliminarCliente: (id: string) =>
+    request<void>(`/clientes/${id}`, { method: 'DELETE' }),
+
+  eliminarUsuario: (id: string) =>
+    request<{ message: string; usuario?: Record<string, any> }>(`/usuarios/${id}`, { method: 'DELETE' }),
+
+  getProveedorProductos: (proveedorId: string) =>
+    request<{ proveedor: Proveedor; tasaCambio: number; data: ProductoProveedorOferta[] }>(
+      `/proveedores/${proveedorId}/productos`,
+    ),
+
+  guardarProveedorProducto: (proveedorId: string, data: Record<string, any>) =>
+    request<ProductoProveedorOferta>(`/proveedores/${proveedorId}/productos`, {
+      method: 'POST',
+      body: data,
+    }),
+
+  editarProveedorProducto: (proveedorId: string, productoId: string, data: Record<string, any>) =>
+    request<ProductoProveedorOferta>(`/proveedores/${proveedorId}/productos/${productoId}`, {
+      method: 'PUT',
+      body: data,
+    }),
+
+  eliminarProveedorProducto: (proveedorId: string, productoId: string) =>
+    request<{ ok: boolean }>(`/proveedores/${proveedorId}/productos/${productoId}`, {
+      method: 'DELETE',
+    }),
+
+  aplicarCostoProveedor: (proveedorId: string, productoId: string) =>
+    request<ProductoProveedorOferta>(
+      `/proveedores/${proveedorId}/productos/${productoId}/aplicar-costo`,
+      { method: 'POST' },
+    ),
+
+  compararPreciosProveedores: (params?: Record<string, string>) => {
+    const qs = new URLSearchParams(params ?? {}).toString();
+    return request<ComparacionPreciosResponse>(`/proveedores/comparar${qs ? `?${qs}` : ''}`);
+  },
+
   getCxcResumen: () =>
     request<{
       totalPendienteUSD: string;
@@ -694,6 +1069,10 @@ export const API = {
   },
 
   getCxcDetalle: (id: string) => request<CuentaCxC>(`/cxc/${id}`),
+
+  /** Cuentas por cobrar de un cliente específico (sin paginación de listados). */
+  getCxcCliente: (clienteId: string) =>
+    request<{ data: CuentaCxC[]; totalPendiente: string }>(`/cxc/cliente/${encodeURIComponent(clienteId)}`),
 
   // Cotiza un abono sin cobrarlo: el backend devuelve la tasa y las
   // equivalencias en USD y VES. El frontend nunca recalcula la conversión.
@@ -720,6 +1099,9 @@ export const API = {
 
   getTasaBcv: () => request<{ tasa: number; fuente: string }>('/tasa/bcv'),
 
+  getTasaHistorico: (fecha: string) =>
+    request<{ fecha: string; tasa: number }>(`/tasa/historico?fecha=${encodeURIComponent(fecha)}`),
+
   actualizarTasaBcv: () => request<EstadoTasa>('/tasa/actualizar', { method: 'POST' }),
 
   guardarTasa: (data: { tasaDolar?: number; modo?: 'AUTO' | 'MANUAL' }) =>
@@ -733,6 +1115,16 @@ export const API = {
   getReporteVentas: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params ?? {}).toString();
     return request<ReporteVentas>(`/reportes/ventas${qs ? `?${qs}` : ''}`);
+  },
+
+  getReporteVentasDetalle: (params?: Record<string, string>) => {
+    const qs = new URLSearchParams(params ?? {}).toString();
+    return request<ReporteVentasDetalle>(`/reportes/ventas-detalle${qs ? `?${qs}` : ''}`);
+  },
+
+  getReporteImpuestos: (params?: Record<string, string>) => {
+    const qs = new URLSearchParams(params ?? {}).toString();
+    return request<ReporteImpuestos>(`/reportes/impuestos${qs ? `?${qs}` : ''}`);
   },
 
   getReporteGanancias: (params?: Record<string, string>) => {
@@ -770,6 +1162,23 @@ export const API = {
 
   getFiscalStatus: () => request<Record<string, any>>('/fiscal/status'),
 
+  getFiscalConfig: () => request<Record<string, any>>('/fiscal/config'),
+
+  conectarFiscal: (data: { port?: number; baudRate?: number; marca?: string }) =>
+    request<Record<string, any>>('/fiscal/connect', { method: 'POST', body: data }),
+
+  desconectarFiscal: () =>
+    request<Record<string, any>>('/fiscal/disconnect', { method: 'POST' }),
+
+  reporteFiscalX: () => request<Record<string, any>>('/fiscal/reporte-x', { method: 'POST' }),
+
+  reporteFiscalZ: () => request<Record<string, any>>('/fiscal/reporte-z', { method: 'POST' }),
+
+  imprimirFiscal: (facturaId: string) =>
+    request<Record<string, any>>(`/fiscal/imprimir/${encodeURIComponent(facturaId)}`, {
+      method: 'POST',
+    }),
+
   getMovimientos: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params ?? {}).toString();
     return request<Paginated<{ id: string; tipo: string; tipoAfectacion: string; categoria: string; accion: string; modulo: string; entidad: string; entidadId: string | null; usuarioId: string | null; usuarioNombre: string | null; usuarioRol: string | null; descripcion: string; monto: string | null; fecha: string; referencia: string | null; productoId: string | null; productoNombre: string | null; cantidad: number | null; unidadMedida: string | null; stockAnterior: number | null; stockNuevo: number | null }>>(
@@ -781,6 +1190,11 @@ export const API = {
     const qs = new URLSearchParams(params ?? {}).toString();
     return request<{ datos: BitacoraEntry[]; siguienteCursor: string | null }>(`/bitacora${qs ? `?${qs}` : ''}`);
   },
+
+  getIntegridadBitacora: () => request<IntegridadBitacora>('/bitacora/integridad'),
+
+  /** Catálogo de permisos (modulo + accion) del sistema. Lo consume el contexto de roles. */
+  getPermisos: () => request<Permiso[]>('/roles/permisos'),
 
   getCotizaciones: (params?: Record<string, string>) => {
     const qs = new URLSearchParams(params ?? {}).toString();
@@ -817,11 +1231,90 @@ export const API = {
   setEmpresaEstado: (id: string, data: { activo: boolean }) =>
     request<Record<string, any>>(`/activaciones/empresas/${id}/estado`, { method: 'PUT', body: data }),
 
+  /** Restaura una empresa archivada y cancela su borrado programado. */
+  restaurarEmpresa: (id: string) =>
+    request<{ message: string }>(`/activaciones/empresas/${id}/restaurar`, { method: 'POST', body: {} }),
+
+  /** Lista de cuentas del panel Super Admin (incluye archivadas, paginado). */
+  getActivacionesUsuarios: (params?: Record<string, string>) => {
+    const qs = new URLSearchParams(params ?? {}).toString();
+    return request<Paginated<Record<string, any>>>('/activaciones/usuarios' + (qs ? `?${qs}` : ''));
+  },
+
+  /** Restaura una cuenta de usuario archivada. */
+  restaurarUsuario: (id: string) =>
+    request<{ message: string }>(`/activaciones/usuarios/${id}/restaurar`, { method: 'POST', body: {} }),
+
+  /** Cambia la contraseña de cualquier usuario e invalida sus sesiones. */
+  resetPasswordUsuario: (id: string, newPassword: string) =>
+    request<{ message: string }>(`/activaciones/usuarios/${id}/reset-password`, {
+      method: 'PUT',
+      body: { newPassword },
+    }),
+
   activarEmpresaManual: (id: string, planType: string, meses: number, dias?: number) =>
     request<Record<string, any>>(`/activaciones/${id}/activar-manual`, {
       method: 'PUT',
       body: { plan_type: planType, meses, dias },
     }),
+
+  // B2B (App Empresa → backend): activación de suscripción con API key.
+  activateB2BSubscription: (data: {
+    saas_user_id: string;
+    plan_type: 'monthly' | 'lifetime';
+    payment_reference: string;
+    valid_until?: string;
+  }) =>
+    request<Record<string, any>>('/v1/b2b/activate-subscription', {
+      method: 'POST',
+      body: data,
+      headers: { 'X-Api-Key': getB2BApiKey() },
+    }),
+
+  // B2B: estado de suscripción de un usuario (App Empresa consulta su estado).
+  getB2BUserStatus: (userId: string) =>
+    request<Record<string, any>>(`/v1/b2b/user-status/${encodeURIComponent(userId)}`, {
+      headers: { 'X-Api-Key': getB2BApiKey() },
+    }),
+
+  // Activaciones — gestión de promociones (SUPER_ADMIN)
+  getPromociones: () => request<Array<Record<string, any>>>('/activaciones/promociones'),
+
+  crearPromocion: (data: Record<string, any>) =>
+    request<Record<string, any>>('/activaciones/promociones', { method: 'POST', body: data }),
+
+  actualizarPromocion: (id: string, data: Record<string, any>) =>
+    request<Record<string, any>>(`/activaciones/promociones/${id}`, { method: 'PUT', body: data }),
+
+  eliminarPromocion: (id: string) =>
+    request<Record<string, any>>(`/activaciones/promociones/${id}`, { method: 'DELETE' }),
+
+  // Activaciones — noticias/anuncios para la Landing Page (SUPER_ADMIN)
+  getNoticias: () => request<Array<Record<string, any>>>('/activaciones/noticias'),
+
+  crearNoticia: (data: Record<string, any>) =>
+    request<Record<string, any>>('/activaciones/noticias', { method: 'POST', body: data }),
+
+  actualizarNoticia: (id: string, data: Record<string, any>) =>
+    request<Record<string, any>>(`/activaciones/noticias/${id}`, { method: 'PUT', body: data }),
+
+  eliminarNoticia: (id: string) =>
+    request<Record<string, any>>(`/activaciones/noticias/${id}`, { method: 'DELETE' }),
+
+  // Activaciones — archivados (purga definitiva de empresas/usuarios archivados)
+  purgarArchivados: () =>
+    request<{ message: string; empresas?: number[]; usuarios?: number[] }>('/activaciones/archivados/purgar', {
+      method: 'POST',
+      body: {},
+    }),
+
+  // Activaciones — comprobantes de pago (imágenes servidas por el backend)
+  getComprobante: async (archivo: string): Promise<Blob> => {
+    const response = await api.get<Blob>(`/activaciones/comprobantes/${encodeURIComponent(archivo)}`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
 
   reportarPago: (data: {
     metodoPago: string;
@@ -830,22 +1323,40 @@ export const API = {
     whatsapp?: string;
     nombreEmpresa?: string;
     dataUrlComprobante?: string;
-    montoHecho?: string;
+    montoHecho?: string | number;
     telefonoEmisor?: string;
   }) =>
     request<Record<string, any>>('/auth/reportar-pago', { method: 'POST', body: data }),
 
   downloadBackup: async (): Promise<Blob> => {
-    const token = (typeof window !== 'undefined' && window.localStorage.getItem(TOKEN_KEY)) || null;
-    const response = await fetch(`${API_URL}/backup/export`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    // Se usa el cliente axios (no fetch directo) para heredar el interceptor
+    // de renovación ante 401: antes un token vencido dejaba el respaldo sin
+    // generar y sin mensaje útil.
+    const response = await api.request<Blob>({
+      url: '/backup/export',
+      method: 'GET',
+      responseType: 'blob',
     });
-    if (!response.ok) {
-      const data = (await response.json().catch(() => null)) as { message?: string; error?: string } | null;
-      throw new ApiError(data?.message || data?.error || 'No se pudo generar el respaldo.', response.status);
-    }
-    return response.blob();
+    return response.data;
   },
+
+  validarBackup: (payload: Record<string, any>) =>
+    request<ValidacionRespaldo>('/backup/validar', { method: 'POST', body: payload }),
+
+  importarBackup: (payload: Record<string, any>) =>
+    request<RespuestaImportacion>('/backup/import', { method: 'POST', body: payload }),
+
+  getHistorialRespaldos: () =>
+    request<{ data: RespaldoServidor[] }>('/backup/historial'),
+
+  crearMigracion: () =>
+    request<PaqueteMigracion>('/backup/migracion/crear', { method: 'POST', body: {} }),
+
+  aplicarMigracion: (payload: Record<string, any>) =>
+    request<RespuestaImportacion>('/backup/migracion/aplicar', { method: 'POST', body: payload }),
+
+  revocarMigracion: (token: string) =>
+    request<{ message: string }>('/backup/migracion/revocar', { method: 'POST', body: { token } }),
 
   getVersionManifest: async (): Promise<Record<string, any>> => {
     const response = await fetch('/descargas/version.json', { cache: 'no-store' });

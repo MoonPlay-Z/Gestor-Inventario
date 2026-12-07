@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/item-factura.json",
+  "title": "Ítem de factura",
+  "type": "object",
+  "required": ["productoId", "cantidad"],
+  "properties": {
+    "productoId": { "type": "string", "minLength": 1, "title": "Producto", "x-producto": "activo + misma empresa" },
+    "cantidad": { "type": "number", "exclusiveMinimum": 0, "title": "Cantidad", "x-peso": "kg si esVentaPorPeso; g->kg/1000" },
+    "unidadMedida": { "type": "string" },
+    "pesoReal": { "type": ["number", "null"] },
+    "precioUnitario": { "type": ["number", "string", "null"], "title": "Si se envía, verificar backend; el servidor usa precioVenta/precioPorKilo", "x-backend-verificar": true }
+  },
+  "x-calculo-servidor": {
+    "precioUnitario": "precioVenta | precioPorKilo",
+    "subtotalLinea": "precioUnitario * cantidad",
+    "impuestoLinea": "subtotalLinea * tasaImpuesto / 100",
+    "totalLinea": "subtotalLinea + impuestoLinea"
+  },
+  "x-dinero": "decimal.js"
+}

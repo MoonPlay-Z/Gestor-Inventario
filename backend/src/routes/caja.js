@@ -9,7 +9,12 @@ const { paginate, paginatedResponse } = require('../utils/pagination');
 const { tasaParaEmpresa } = require('../utils/tasaAPI');
 const { resolverEmpresaRefId } = require('../utils/empresaContext');
 const { toDecimalSeguro } = require('../utils/decimal');
-const { ESTADOS_PAGO, esMetodoEfectivo } = require('../config/pagos');
+const {
+  ESTADOS_PAGO,
+  esMetodoEfectivo,
+  METODOS_PAGO_INFO,
+  normalizarMetodoPago,
+} = require('../config/pagos');
 const { registrar: registrarBitacora, contexto: contextoBitacora } = require('../services/bitacora');
 
 const router = express.Router();
@@ -65,15 +70,14 @@ const buildPagosTurnoSql = ({ fechaApertura, usuarioId, tasaSistema }) => {
 // 1. Obtener estado de la caja del usuario actual (o global si es EMPRESA y busca por usuario)
 router.get('/status', async (req, res, next) => {
   try {
-    const userId = req.query.usuarioId || req.user?.id;
-
+    const requestedUserId = req.query.usuarioId ? String(req.query.usuarioId) : null;
     const where = { estado: 'OPEN' };
 
-    if (req.user.rol === 'EMPRESA') {
+    if (req.user.rol === 'EMPRESA' && requestedUserId && requestedUserId !== req.user?.id) {
       Object.assign(where, getEmpresaFilter(req));
-      if (userId) where.usuarioId = userId;
+      where.usuarioId = requestedUserId;
     } else {
-      where.usuarioId = userId;
+      where.usuarioId = req.user?.id;
     }
 
     const cajaAbierta = await prisma.cierreCaja.findFirst({
@@ -101,7 +105,7 @@ router.get('/status', async (req, res, next) => {
     });
 
     if (!cajaAbierta) {
-      return res.json({ status: 'CLOSED' });
+      return res.json({ status: 'CLOSED', estado: 'CLOSED' });
     }
 
     let montoInicialVES = 0;
@@ -157,6 +161,7 @@ router.get('/status', async (req, res, next) => {
 
     res.json({
       ...cajaAbierta,
+      status: cajaAbierta.estado || 'OPEN',
       ingresosEfectivo,
       ingresosBanco,
       ingresosEfectivoVES,
@@ -259,6 +264,7 @@ router.post('/open', async (req, res, next) => {
 
     res.status(201).json({
       ...nuevaCaja,
+      status: nuevaCaja.estado || 'OPEN',
       montoInicialUSD: montoInicialUSD.toFixed(2),
       montoInicialVES: montoInicialVES.toFixed(2),
     });
@@ -378,6 +384,30 @@ router.get('/preview', async (req, res, next) => {
       }
     }
 
+    // Desglose fino por método de pago y moneda. El frontend de caja usa este
+    // arreglo para conciliar cada método del catálogo oficial (incluyendo
+    // referencias y variantes heredadas) en lugar de sólo los 4 buckets.
+    const porMetodo = pagosAgregados.map((row) => {
+      const info = METODOS_PAGO_INFO[row.metodo] ?? {};
+      const esVES = row.moneda === 'VES';
+      return {
+        metodo: row.metodo,
+        metodoNormalizado: normalizarMetodoPago(row.metodo),
+        label: info.label ?? row.metodo,
+        moneda: row.moneda,
+        totalUSD: new Decimal(row.total_usd ?? 0).toFixed(2),
+        totalVES: new Decimal(row.total_ves ?? 0).toFixed(2),
+        totalOriginal: esVES
+          ? new Decimal(row.total_ves ?? 0).toFixed(2)
+          : new Decimal(row.total_usd_orig ?? 0).toFixed(2),
+        cantidad: Number(row.cantidad),
+        conReferencia: Number(row.con_referencia ?? 0),
+        requiereReferencia: Boolean(info.requiereReferencia),
+        esFinanciamiento: Boolean(info.esFinanciamiento),
+        esEfectivo: esMetodoEfectivo(row.metodo),
+      };
+    });
+
     // Tasa vigente del sistema para conversión VES→USD en el frontend
     const tasaCambio = tasaSistema.toNumber();
 
@@ -414,6 +444,7 @@ router.get('/preview', async (req, res, next) => {
       montoEsperadoCajaUSD: montoEsperadoEfectivo.toFixed(2),
       totalTransacciones,
       tasaCambio,
+      porMetodo,
       desgloseVES: {
         efectivo:     efectivoVES.toFixed(2),
         pagoMovil:    pagoMovilVES.toFixed(2),
@@ -610,7 +641,10 @@ router.post('/close', async (req, res, next) => {
       monto: cajaCerrada.montoFinal,
     });
 
-    res.json(cajaCerrada);
+    res.json({
+      ...cajaCerrada,
+      status: cajaCerrada.estado || 'CLOSED',
+    });
   } catch (err) {
     next(err);
   }
@@ -685,6 +719,7 @@ router.get('/', async (req, res, next) => {
       } catch {}
       return {
         ...c,
+        status: c.estado,
         montoInicialVES: Number(montoInicialVES).toFixed(2),
       };
     });

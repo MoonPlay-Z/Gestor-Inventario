@@ -9,7 +9,7 @@ import {
   redirect,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -18,6 +18,9 @@ import { getSession, isSessionExpired } from "../lib/auth-store";
 import { readSessionCookie } from "../lib/session-cookie";
 import { getRequiredRoles, isPublicPath } from "../lib/auth-guard";
 import { AppFrame } from "../features/gestor/ui";
+import { getSnapshotDinero, subscribeDinero } from "../features/gestor/money";
+import { hidratarConsultas, suscribirCacheConsultas } from "../lib/local/cacheConsultas";
+import { empresaActivaId } from "../lib/local/db";
 
 function NotFoundComponent() {
   return (
@@ -87,10 +90,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "GestorPOS — Gestión de tu negocio" },
+      { title: "WindyTech POS — Gestión de tu negocio" },
       { name: "description", content: "Ventas, inventario y gestión para empresas de Venezuela." },
-      { name: "author", content: "GestorPOS" },
-      { property: "og:title", content: "GestorPOS" },
+      { name: "author", content: "WindyTech POS" },
+      { property: "og:title", content: "WindyTech POS" },
       { property: "og:description", content: "Tu negocio, organizado en un solo lugar." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -100,7 +103,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700;750&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Mono:wght@400;500&family=Red+Hat+Text:wght@500;600;700&display=swap",
+      },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block",
       },
       {
         rel: "stylesheet",
@@ -168,6 +175,26 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // El formateo de dinero vive en un módulo observable: cualquier cambio de
+  // moneda/tasa re-renderiza el árbol y `usd()` recalcula. Antes el cambio se
+  // escribía desde un useEffect y el primer render mostraba la moneda vieja.
+  useSyncExternalStore(subscribeDinero, getSnapshotDinero, getSnapshotDinero);
+
+  // Hidratación local (stale-while-revalidate): la app abre con la última
+  // respuesta buena aunque la red esté lenta o el token haya expirado.
+  useEffect(() => {
+    let cancelado = false;
+    let desuscribir: (() => void) | null = null;
+    const empresaId = empresaActivaId();
+    void hidratarConsultas(queryClient, empresaId).then(() => {
+      if (!cancelado) desuscribir = suscribirCacheConsultas(queryClient, empresaId);
+    });
+    return () => {
+      cancelado = true;
+      desuscribir?.();
+    };
+  }, [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

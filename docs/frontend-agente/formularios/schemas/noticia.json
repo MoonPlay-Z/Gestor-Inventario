@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/noticia.json",
+  "title": "Crear / editar noticia",
+  "type": "object",
+  "required": ["titulo", "contenido"],
+  "properties": {
+    "titulo": { "type": "string", "minLength": 1 },
+    "subtitulo": { "type": ["string", "null"] },
+    "contenido": { "type": "string", "minLength": 1 },
+    "imagenUrl": { "type": ["string", "null"], "format": "uri", "title": "URL externa (no upload)" },
+    "videoUrl": { "type": ["string", "null"], "format": "uri", "title": "YouTube/Vimeo o .mp4/.webm/.ogg ; video > imagen" },
+    "categoria": { "type": "string", "default": "Anuncio" },
+    "destacado": { "type": "boolean", "default": false },
+    "publicado": { "type": "boolean", "default": true }
+  },
+  "x-endpoint": "POST /api/activaciones/noticias ; PUT /api/activaciones/noticias/:id",
+  "x-roles": ["SUPER_ADMIN"],
+  "x-publico": "GET /api/public/noticias",
+  "x-no-upload": true
+}

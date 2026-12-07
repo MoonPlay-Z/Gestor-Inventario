@@ -226,6 +226,24 @@ exports.Prisma.ProductoScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.ProductoProveedorScalarFieldEnum = {
+  id: 'id',
+  empresaId: 'empresaId',
+  productoId: 'productoId',
+  proveedorId: 'proveedorId',
+  skuProveedor: 'skuProveedor',
+  costoUnitario: 'costoUnitario',
+  moneda: 'moneda',
+  unidadCompra: 'unidadCompra',
+  factorConversion: 'factorConversion',
+  esPrincipal: 'esPrincipal',
+  tiempoEntregaDias: 'tiempoEntregaDias',
+  notas: 'notas',
+  ultimaActualizacion: 'ultimaActualizacion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.FacturaScalarFieldEnum = {
   id: 'id',
   numeroFactura: 'numeroFactura',
@@ -464,6 +482,7 @@ exports.Prisma.ModelName = {
   Cliente: 'Cliente',
   Proveedor: 'Proveedor',
   Producto: 'Producto',
+  ProductoProveedor: 'ProductoProveedor',
   Factura: 'Factura',
   ItemFactura: 'ItemFactura',
   Pago: 'Pago',

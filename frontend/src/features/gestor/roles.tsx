@@ -1,5 +1,8 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useCallback, useMemo, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
+import { API, type Permiso } from "@/lib/api";
+import { qk } from "@/lib/queries/keys";
 
 export type RoleId = "SUPER_ADMIN" | "EMPRESA" | "CAJA" | "INVENTARIO" | "VISOR";
 
@@ -99,31 +102,78 @@ export const ROLES: readonly RoleMeta[] = [
     label: "Subusuario · Visor",
     shortLabel: "Visor",
     group: "Subusuario",
-    description: "Consulta de precios, catálogo y reportes sin modificar registros.",
+    description: "Consulta de precios y catálogo sin modificar registros.",
     defaultPath: "/visor",
-    allowedPaths: ["/", "/inicio", "/visor", "/inventario", "/reportes", "/perfil"],
+    allowedPaths: ["/", "/inicio", "/visor", "/perfil"],
   },
 ] as const;
 
 interface RoleContextValue {
   role: RoleMeta;
   setRoleId: (id: RoleId) => void;
+  /** Catálogo de permisos (modulo + accion) consumido desde el backend: GET /api/roles/permisos. */
+  permisos: Permiso[];
+  cargandoPermisos: boolean;
+  errorPermisos: unknown;
+  /** Acceso a nivel de módulo derivado del catálogo del backend + rutas permitidas del rol. */
+  puedeModulo: (modulo: string) => boolean;
 }
 
 const RoleContext = createContext<RoleContextValue>({
   role: ROLES[1]!,
   setRoleId: () => {},
+  permisos: [],
+  cargandoPermisos: false,
+  errorPermisos: null,
+  puedeModulo: () => false,
 });
 
+/** Rutas que componen cada módulo del catálogo de permisos del backend. */
+const MODULOS_ACCESO: Record<string, readonly string[]> = {
+  facturas: ["/pos", "/ventas", "/cxc"],
+  productos: ["/inventario", "/movimientos", "/proveedores", "/visor"],
+  caja: ["/caja", "/pos"],
+  clientes: ["/clientes", "/cxc"],
+  cotizaciones: ["/cotizaciones", "/inventario"],
+  reportes: ["/reportes", "/ganancias", "/ganancias-report"],
+};
+
 export function RoleProvider({ children }: { children: ReactNode }) {
-  // El rol efectivo lo define la sesión del backend, nunca un selector local.
   const { user } = useAuth();
   const role = ROLES.find((r) => r.id === user?.rol) ?? ROLES[1]!;
-  return (
-    <RoleContext.Provider value={{ role, setRoleId: () => {} }}>
-      {children}
-    </RoleContext.Provider>
+  const { data: permisosBackend, isLoading: cargandoPermisos, error: errorPermisos } = useQuery({
+    queryKey: qk.permisos(),
+    queryFn: () => API.getPermisos(),
+  });
+  const permisos = permisosBackend ?? [];
+
+  const puedeModulo = useCallback(
+    (modulo: string): boolean => {
+      if (role.id === "SUPER_ADMIN" || role.id === "EMPRESA") return true;
+      const paths = MODULOS_ACCESO[modulo] ?? [];
+      const moduloHabilitado = paths.some((p) => role.allowedPaths.includes(p));
+      if (!moduloHabilitado) return false;
+      // El catálogo del backend agrupa permisos por modulo: si el modulo tiene
+      // al menos un permiso asignado, el rol puede acceder a las rutas del módulo.
+      const relacionados = permisos.filter((p) => p.modulo === modulo);
+      return relacionados.length > 0;
+    },
+    [role, permisos],
   );
+
+  const value = useMemo(
+    () => ({
+      role,
+      setRoleId: () => {},
+      permisos,
+      cargandoPermisos,
+      errorPermisos,
+      puedeModulo,
+    }),
+    [role, permisos, cargandoPermisos, errorPermisos, puedeModulo],
+  );
+
+  return <RoleContext.Provider value={value}>{children}</RoleContext.Provider>;
 }
 
 export function useRole() {

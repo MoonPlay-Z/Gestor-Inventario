@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { HomePage } from "@/features/gestor/screens";
+import { InicioPage } from "@/features/gestor/inicio";
 import { gestorHead } from "@/features/gestor/head";
 
 export const Route = createFileRoute("/inicio")({
@@ -8,5 +8,5 @@ export const Route = createFileRoute("/inicio")({
 });
 
 function Page() {
-  return <HomePage />;
+  return <InicioPage />;
 }

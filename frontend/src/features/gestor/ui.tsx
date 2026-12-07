@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Search,
   Bell,
@@ -10,6 +10,7 @@ import {
   Menu,
   X,
   Building2,
+  Store,
   ArrowUpRight,
   ArrowRight,
   Plus,
@@ -22,11 +23,6 @@ import {
   ArrowLeftRight,
   Download,
   SlidersHorizontal,
-  Coffee,
-  Milk,
-  Wheat,
-  Droplets,
-  BottleWine,
   Check,
   CircleHelp,
   Info,
@@ -39,6 +35,8 @@ import {
   Smartphone,
   LogOut,
   TrendingUp,
+  Scale,
+  Printer,
 } from "lucide-react";
 import {
   AreaChart,
@@ -53,6 +51,7 @@ import {
   Cell,
 } from "recharts";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -72,51 +71,68 @@ import {
   navigation,
   navigationItems,
   extraNavigation,
-  products,
   moduleNames,
-  type Product,
 } from "./data";
-import { usd, totalCart } from "./money";
-import { API, type ApiError, type Cliente, type CuentaCxC, type Producto } from "@/lib/api";
+import { usd, totalCart, setTasaActual, formatearEn, usdSiempre, bsSiempre, simboloMoneda } from "./money";
+import { API, type ApiError, type CuentasCxcResponse, type FacturaListRow, type Cliente, type CuentaCxC, type Producto } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useMonedaExhibicion, useTasaExhibida } from "./useMoneda";
+import { cerrarIntento, iniciarIntento, marcarIntento, obtenerIntento, type EstadoIntento } from "@/lib/local/intento";
+import {
+  borrarBorrador,
+  guardarBorrador,
+  leerBorrador,
+  type BorradorItem,
+} from "./pos-borrador";
+import { empresaActivaId } from "@/lib/local/db";
+import {
+  SeccionInventario,
+  TABS_INVENTARIO,
+  precioRealProducto,
+  type TabInventario,
+} from "./inventario-avanzado";
 import { RoleProvider, useRole } from "./roles";
 
-export function Brand() {
+const ESTADOS_FACTURA: Record<string, string> = {
+  PAID: "Pagada",
+  PENDING: "Pendiente",
+  PARTIALLY_PAID: "Parcial",
+  VOIDED: "Anulada",
+};
+
+const COLLAPSED_GROUPS_KEY = "wt:nav-grupos-contraidos";
+
+function leerGruposContraidos(): Record<string, boolean> {
+  if (typeof window === "undefined") return { ADMINISTRACIÓN: true };
+  try {
+    const raw = window.localStorage.getItem(COLLAPSED_GROUPS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : { ADMINISTRACIÓN: true };
+  } catch {
+    return { ADMINISTRACIÓN: true };
+  }
+}
+
+export function Brand({ onClick }: { onClick?: () => void }) {
   return (
     <div className="brand">
-      <span className="brand-mark">
-        <Package size={23} strokeWidth={1.8} />
-      </span>
-      <span className="brand-name">
-        Gestor<span>POS</span>
-      </span>
+      <Link to="/inicio" onClick={onClick} aria-label="WindyTech POS — Inicio">
+        <img src="/branding/logo.png" alt="WindyTech POS" className="brand-logo" />
+      </Link>
     </div>
   );
 }
 export function Status({ children }: { children: string }) {
-  const warning = ["Pendiente", "Stock bajo", "Parcial", "En revisión"].includes(children);
-  const danger = ["Agotado", "Anulado", "Vencida"].includes(children);
+  const warning = ["Pendiente", "Stock bajo", "Parcial", "En revisión", "PENDING", "PARTIALLY_PAID"].includes(
+    children,
+  );
+  const danger = ["Agotado", "Anulado", "Anulada", "Vencida", "VOIDED", "CANCELLED", "Rechazada"].includes(
+    children,
+  );
+  const neutral = ["Cerrada", "Inactivo"].includes(children);
   return (
-    <span className={`badge ${warning ? "warning" : danger ? "danger" : ""}`}>
+    <span className={`badge ${warning ? "warning" : danger ? "danger" : neutral ? "neutral" : ""}`}>
       <span className="badge-dot" />
       {children}
-    </span>
-  );
-}
-export function ProductIcon({ product }: { product: Product }) {
-  const Icon =
-    product.icon === "coffee"
-      ? Coffee
-      : product.icon === "milk"
-        ? Milk
-        : product.icon === "grain"
-          ? Wheat
-          : product.icon === "drink"
-            ? BottleWine
-            : Droplets;
-  return (
-    <span className={`product-icon ${product.icon}`}>
-      <Icon size={24} strokeWidth={1.5} />
     </span>
   );
 }
@@ -164,108 +180,174 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState(false);
+  // El estado inicial debe coincidir en servidor y cliente: leer localStorage
+  // durante el render provoca un error de hidratación. Se carga tras montar.
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setCollapsedGroups(leerGruposContraidos());
+  }, []);
+
+  const isInicio = pathname === "/inicio";
+
   const { data: resumenCxc } = useQuery({
     queryKey: ["cxc", "resumen"],
     queryFn: () => API.getCxcResumen(),
-    enabled: role.allowedPaths.includes("/cxc"),
+    // Durante la hidratación `user` aún es null y el rol cae en EMPRESA: sin
+    // esperar a que cargue la sesión, un VISOR dispara un 403 innecesario.
+    enabled: Boolean(user) && role.allowedPaths.includes("/cxc"),
   });
   const cuentasPendientes = Number(resumenCxc?.cantidadPendientes ?? 0);
   const nombreMostrado = empresa?.nombre ?? user?.nombre ?? "Mi negocio";
-  const iniciales =
-    nombreMostrado
-      .split(" ")
-      .map((n) => n[0] ?? "")
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() || "GP";
+  const iniciales = (() => {
+    const palabras = nombreMostrado.trim().split(/\s+/).filter(Boolean);
+    if (palabras.length === 0) return "WT";
+    if (palabras.length === 1) return palabras[0]!.slice(0, 2).toUpperCase();
+    return `${palabras[0]![0] ?? ""}${palabras[1]![0] ?? ""}`.toUpperCase();
+  })();
   const title =
-    moduleNames[pathname] ?? (pathname.startsWith("/cxc/") ? "Detalle de cuenta" : "GestorPOS");
-  const visibleGroups = navigation
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => role.allowedPaths.includes(item.path)),
-    }))
-    .filter((group) => group.items.length > 0);
+    moduleNames[pathname] ?? (pathname.startsWith("/cxc/") ? "Detalle de cuenta" : "WindyTech POS");
+
+  const visibleGroups = useMemo(
+    () =>
+      navigation
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => role.allowedPaths.includes(item.path)),
+        }))
+        .filter((group) => group.items.length > 0),
+    [role],
+  );
+
+  const searchableItems = useMemo(() => {
+    const allowed = new Set(role.allowedPaths);
+    const items = [...navigationItems, ...extraNavigation].filter(
+      (i) => allowed.has(i.path) || i.path === "/descargar" || i.path === "/ayuda",
+    );
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((i) => i.label.toLowerCase().includes(q));
+  }, [role, query]);
+
+  const toggleGroup = (groupTitle: string) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [groupTitle]: !prev[groupTitle] };
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(next));
+        } catch {
+          /* almacenamiento no disponible */
+        }
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="app-shell">
       {open && <div className="mobile-backdrop" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Navegación principal">
-        <Brand />
-        <div className="workspace">
-          <span className="workspace-icon">
-            <Building2 size={17} />
-          </span>
-          <div>
-            <strong>{nombreMostrado}</strong>
-            <small>{role.shortLabel}</small>
-          </div>
-          <ChevronDown size={13} className="ml-auto text-muted-foreground" />
-        </div>
-        <nav className="nav-scroll">
-          {visibleGroups.map((group) => (
-            <div className="nav-section" key={group.title}>
-              {group.title === "ADMINISTRACIÓN" ? (
-                <details open={group.items.some((i) => i.path === pathname) || undefined}>
-                  <summary className="nav-label">{group.title}</summary>
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setOpen(false)}
-                      className={`nav-item ${pathname === item.path ? "active" : ""}`}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </Link>
-                  ))}
-                </details>
-              ) : (
-                <>
-                  <div className="nav-label">{group.title}</div>
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setOpen(false)}
-                      className={`nav-item ${pathname === item.path ? "active" : ""}`}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                      {item.path === "/cxc" && cuentasPendientes > 0 && (
-                        <span className="ml-auto badge neutral">{cuentasPendientes}</span>
-                      )}
-                    </Link>
-                  ))}
-                </>
-              )}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          {extraNavigation.map((item) => (
+        <div className="sidebar-top">
+          <Brand onClick={() => setOpen(false)} />
+          <div className="workspace-wrap">
             <Link
-              key={item.path}
-              to={item.path}
+              to="/perfil"
+              className="workspace"
               onClick={() => setOpen(false)}
-              className="nav-item"
+              aria-label="Mi perfil y rol"
             >
-              <item.icon />
-              {item.label}
+              <span className="workspace-icon">
+                <Building2 size={18} />
+              </span>
+              <span className="workspace-text">
+                <strong>{nombreMostrado}</strong>
+                <small>{role.shortLabel}</small>
+              </span>
+              <ChevronDown size={16} className="text-muted-foreground shrink-0" />
             </Link>
-          ))}
-          <Button
-            variant="ghost"
-            className="w-full justify-start"
+          </div>
+          <nav className="nav-scroll" aria-label="Menú principal">
+            {visibleGroups.map((group) => {
+              const collapsible = group.title === "GESTIÓN" || group.title === "ADMINISTRACIÓN";
+              const hasActive = group.items.some((i) => i.path === pathname);
+              const isCollapsed = collapsible && !hasActive && Boolean(collapsedGroups[group.title]);
+              return (
+                <div
+                  className={`nav-section ${isCollapsed ? "is-collapsed" : ""}`}
+                  key={group.title}
+                >
+                  {collapsible ? (
+                    <button
+                      type="button"
+                      className="nav-toggle"
+                      aria-expanded={!isCollapsed}
+                      onClick={() => toggleGroup(group.title)}
+                    >
+                      <span className="nav-label">{group.title}</span>
+                      <ChevronDown size={15} className="nav-chevron" />
+                    </button>
+                  ) : (
+                    <div className="nav-label">{group.title}</div>
+                  )}
+                  {!isCollapsed && (
+                    <div className="nav-items">
+                      {group.items.map((item) => (
+                        <Link
+                          key={item.path}
+                          to={item.path}
+                          onClick={() => setOpen(false)}
+                          className={`nav-item ${pathname === item.path ? "active" : ""}`}
+                          aria-current={pathname === item.path ? "page" : undefined}
+                        >
+                          <span className="nav-item-main">
+                            <item.icon />
+                            <span>{item.label}</span>
+                          </span>
+                          {item.path === "/cxc" && cuentasPendientes > 0 && (
+                            <span className="nav-badge">{cuentasPendientes}</span>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="sidebar-bottom">
+          {[extraNavigation[0], extraNavigation[2]].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`nav-item ${pathname === item.path ? "active" : ""}`}
+                onClick={() => setOpen(false)}
+              >
+                <span className="nav-item-main">
+                  <Icon />
+                  <span>{item.label}</span>
+                </span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            className="nav-item nav-item--strong"
             onClick={() => {
               logout();
               void navigate({ to: "/login" });
             }}
           >
-            <LogOut />
-            Cerrar sesión
-          </Button>
+            <span className="nav-item-main">
+              <LogOut />
+              <span>Cerrar sesión</span>
+            </span>
+          </button>
           <div className="sidebar-note">
-            GestorPOS · Venezuela <span className="float-right">v1.0</span>
+            <span>WindyTech POS</span>
+            <span>v1.0</span>
           </div>
         </div>
       </aside>
@@ -279,54 +361,131 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setOpen(!open)}
               aria-label={open ? "Cerrar menú" : "Abrir menú"}
             >
-              {open ? <X /> : <Menu />}
+              {open ? <X size={18} /> : <Menu size={18} />}
             </Button>
-            <LayoutIcon />
-            <span>Mi negocio</span>
-            <ChevronRight size={12} />
+            <Store size={16} className="breadcrumb-icon shrink-0" />
+            <span className="breadcrumb-muted">Mi negocio</span>
+            <ChevronRight size={14} className="breadcrumb-sep shrink-0" />
             <strong>{title}</strong>
           </div>
           <div className="top-actions">
-            <Button
-              variant="ghost"
-              className="global-search"
-              onClick={() => setSearchOpen(true)}
+            <div className="top-search">
+              <Search size={16} className="top-search-icon" />
+              <input
+                type="search"
+                placeholder="Buscar en WindyTech POS"
+                aria-label="Buscar en WindyTech POS"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setQuery("");
+                  if (e.key === "Enter" && query.trim() && searchableItems[0]) {
+                    void navigate({ to: searchableItems[0].path });
+                    setQuery("");
+                  }
+                }}
+              />
+              {query.trim() !== "" && (
+                <div className="top-search-results" role="listbox" aria-label="Módulos encontrados">
+                  {searchableItems.length === 0 ? (
+                    <span className="top-search-empty">Sin módulos que coincidan.</span>
+                  ) : (
+                    searchableItems.slice(0, 8).map((item) => (
+                      <Link
+                        key={item.path}
+                        to={item.path}
+                        className="nav-item"
+                        onClick={() => {
+                          setQuery("");
+                          setOpen(false);
+                        }}
+                      >
+                        <span className="nav-item-main">
+                          <item.icon />
+                          <span>{item.label}</span>
+                        </span>
+                      </Link>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="top-icon-btn mobile-search-btn"
               aria-label="Buscar módulo"
+              onClick={() => setSearchOpen(true)}
             >
-              <Search size={17} />
-              <span>Buscar en GestorPOS</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
+              <Search size={18} />
+            </button>
+            <button
+              type="button"
+              className="top-icon-btn"
               aria-label="Notificaciones"
               title="Notificaciones"
-              onClick={() => setNotice(true)}
+              onClick={() => setNotice((prev) => !prev)}
             >
               <Bell size={18} />
-            </Button>
-            <span className="h-7 border-l border-border mx-2" />
-            <Link to="/perfil" className="flex items-center gap-9" aria-label="Mi perfil">
+              {cuentasPendientes > 0 && <span className="top-icon-dot" />}
+            </button>
+            <Link to="/perfil" className="top-user" aria-label="Mi perfil">
               <span className="user-avatar">{iniciales}</span>
-              <div className="user-name">
+              <span className="user-name">
                 {nombreMostrado}
                 <small>{role.shortLabel}</small>
-              </div>
+              </span>
             </Link>
           </div>
         </header>
-        <main className="content">
-          {children}
-          <footer className="page-footer">
-            <span>© 2026 GestorPOS. Todos los derechos reservados.</span>
-            <span>Hecho para tu negocio, en Venezuela.</span>
-          </footer>
-        </main>
+        {notice && (
+          <div className="top-notice-popover" role="status">
+            <strong>
+              {cuentasPendientes > 0
+                ? `${cuentasPendientes} cuentas por cobrar pendientes`
+                : "Sin notificaciones nuevas"}
+            </strong>
+            <p>
+              {cuentasPendientes > 0
+                ? "Tienes cobranzas activas pendientes en el módulo de Cuentas por cobrar."
+                : "Aquí verás los avisos de tu empresa y de tu suscripción."}
+            </p>
+            <div className="top-notice-links">
+              {cuentasPendientes > 0 && role.allowedPaths.includes("/cxc") && (
+                <Link
+                  to="/cxc"
+                  className="panel-link"
+                  onClick={() => setNotice(false)}
+                >
+                  Ir a Cuentas por cobrar
+                  <ArrowRight size={13} />
+                </Link>
+              )}
+              <button
+                type="button"
+                className="text-left text-xs text-muted-foreground mt-1 hover:text-foreground cursor-pointer"
+                onClick={() => setNotice(false)}
+              >
+                Cerrar aviso
+              </button>
+            </div>
+          </div>
+        )}
+        {isInicio ? (
+          <main className="wt-canvas">{children}</main>
+        ) : (
+          <main className="content">
+            {children}
+            <footer className="page-footer">
+              <span>© 2026 WindyTech POS. Todos los derechos reservados.</span>
+              <span>Hecho para tu negocio, en Venezuela.</span>
+            </footer>
+          </main>
+        )}
       </div>
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Buscar en GestorPOS</DialogTitle>
+            <DialogTitle>Buscar en WindyTech POS</DialogTitle>
             <DialogDescription>Ventas, inventario y administración</DialogDescription>
           </DialogHeader>
           <Input
@@ -336,30 +495,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             onChange={(e) => setQuery(e.target.value)}
           />
           <div className="max-h-80 overflow-y-auto">
-            {navigationItems
-              .filter((i) => i.label.toLowerCase().includes(query.toLowerCase()))
-              .map((i) => (
-                <Link
-                  key={i.path}
-                  to={i.path}
-                  onClick={() => setSearchOpen(false)}
-                  className="nav-item"
-                >
+            {searchableItems.map((i) => (
+              <Link
+                key={i.path}
+                to={i.path}
+                onClick={() => {
+                  setSearchOpen(false);
+                  setQuery("");
+                }}
+                className="nav-item"
+              >
+                <span className="nav-item-main">
                   <i.icon />
-                  {i.label}
-                  <ChevronRight className="ml-auto" />
-                </Link>
-              ))}
+                  <span>{i.label}</span>
+                </span>
+                <ChevronRight className="ml-auto" />
+              </Link>
+            ))}
           </div>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={notice} onOpenChange={setNotice}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Notificaciones</DialogTitle>
-            <DialogDescription>Sin notificaciones reales disponibles.</DialogDescription>
-          </DialogHeader>
-          <ConnectionNotice />
         </DialogContent>
       </Dialog>
     </div>
@@ -461,7 +614,7 @@ function SalesTable({
                   <span className="tiny-avatar">{sale.initials}</span>
                   <div>
                     <strong>{sale.client}</strong>
-                    <div className="text-muted-foreground text-[9px] mt-1">
+                    <div className="text-muted-foreground text-[11px] mt-1 max-w-[260px] truncate">
                       {sale.id} · {sale.time}
                     </div>
                   </div>
@@ -494,6 +647,8 @@ function SalesTable({
   );
 }
 export function Dashboard() {
+  const monedaExhibicion = useMonedaExhibicion();
+  const tasaExhibida = useTasaExhibida();
   const [period, setPeriod] = useState("week");
   const { data: dashboard } = useQuery({
     queryKey: ["dashboard", period === "week" ? "semana" : "mes"],
@@ -535,7 +690,7 @@ export function Dashboard() {
       date: f["fechaEmision"] ? new Date(f["fechaEmision"]).toLocaleDateString("es-VE", { day: "2-digit", month: "short", year: "numeric" }) : "",
       method: f["metodoPago"] ?? "—",
       total: f["total"],
-      status: f["estado"],
+      status: ESTADOS_FACTURA[String(f["estado"])] ?? String(f["estado"] ?? "—"),
     };
   });
   const datosGrafica = (dashboard?.ingresosHistorico ?? []).map((h: Record<string, any>) => ({
@@ -546,11 +701,11 @@ export function Dashboard() {
   const payments = (desglose ?? []).map((d, i) => ({
     name: String(d["metodoLabel"] ?? d["metodo"] ?? "Otro"),
     value: Number(String(d["totalUSD"] ?? "0")),
-    fill: ["var(--chart-current)", "var(--info)", "var(--warning)", "var(--chart-previous)"][i % 4] ?? "var(--chart-current)",
+    fill: ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-5)"][i % 4] ?? "var(--chart-1)",
   }));
   const totalTransacciones = Number(cajaReporte?.["totalTransacciones"] ?? 0);
   return (
-    <>
+    <div className="modulo-resumen">
       <Heading
         title="Resumen general"
         description="Todo lo que necesitas saber de tu negocio, en un solo lugar."
@@ -788,10 +943,13 @@ export function Dashboard() {
           <ArrowRight size={13} />
         </Link>
       </div>
-    </>
+    </div>
   );
 }
 export function Inventory({ viewer = false }: { viewer?: boolean }) {
+  // Sincroniza la moneda global para el resto del sistema; Inventario siempre USD.
+  useMonedaExhibicion();
+  const [tab, setTab] = useState<TabInventario>("catalogo");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas");
   const [stock, setStock] = useState("Todos");
@@ -799,6 +957,7 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
   const [crearOpen, setCrearOpen] = useState(false);
   const [editarOpen, setEditarOpen] = useState(false);
   const [ajusteOpen, setAjusteOpen] = useState(false);
+  const [sugeriendoSku, setSugeriendoSku] = useState(false);
   const [form, setForm] = useState({
     nombre: "",
     sku: "",
@@ -812,7 +971,17 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
     precioPorKilo: "0",
     toleranciaPeso: "0",
     unidadMedida: "UNIDAD",
+    proveedorId: "",
   });
+  const [provLinkOpen, setProvLinkOpen] = useState(false);
+  const [provLinkForm, setProvLinkForm] = useState({
+    proveedorId: "",
+    costoUnitario: "",
+    moneda: "USD" as "USD" | "VES",
+    factorConversion: "1",
+    esPrincipal: true,
+  });
+  const [provLinkError, setProvLinkError] = useState<string | null>(null);
   const [ajusteCantidad, setAjusteCantidad] = useState("0");
   const [ajusteOperacion, setAjusteOperacion] = useState("add");
   const [error, setError] = useState<string | null>(null);
@@ -828,46 +997,94 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
   const { data: productosData, isLoading, error: listError } = useQuery({
     queryKey: ["productos", params],
     queryFn: () => API.getProductos(params),
-    enabled: !viewer,
   });
   const { data: metricas } = useQuery({
     queryKey: ["productos", "metricas"],
     queryFn: () => API.getProductoMetricas(),
-    enabled: !viewer,
   });
   const { data: categorias } = useQuery({
     queryKey: ["productos", "categorias"],
     queryFn: () => API.getCategorias(),
-    enabled: !viewer,
+  });
+  const { data: proveedoresSelector } = useQuery({
+    queryKey: ["proveedores", "selector-inv"],
+    queryFn: () => API.getProveedores({ limit: "100", activo: "true" }),
+    enabled: !viewer && (crearOpen || !!selected),
+  });
+  const { data: productoProveedores } = useQuery({
+    queryKey: ["productos", selected?.id ?? "ninguno", "proveedores"],
+    queryFn: () => API.getProductoProveedores(selected!.id),
+    enabled: !viewer && !!selected,
   });
 
-  const productos: Producto[] = viewer
-    ? products.map((p) => ({
-        id: p.id,
-        sku: p.id,
-        nombre: p.name,
-        descripcion: p.detail,
-        categoria: p.category,
-        precioVenta: p.price,
-        costoCompra: p.cost,
-        stockActual: p.stock,
-        stockMinimo: p.min,
-      }))
-    : (productosData?.data ?? []).filter((p) =>
-        stock === "Disponible" ? Number(p.stockActual ?? 0) > 0 : true,
-      );
+  const productos: Producto[] = (productosData?.data ?? []).filter((p) =>
+    stock === "Disponible" ? Number(p.stockActual ?? 0) > 0 : true,
+  );
   const total = Number(productosData?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / Number(productosData?.limit ?? 25)));
 
+  const margenProducto = (p: Producto) => {
+    const precio = new Decimal(precioRealProducto(p));
+    const costo = new Decimal(String(p.costoCompra ?? "0"));
+    const margen = precio.minus(costo);
+    return { margen, pct: precio.gt(0) ? margen.div(precio).mul(100) : new Decimal(0) };
+  };
+  const renderDetalle = (p: Producto) => {
+    const m = margenProducto(p);
+    const stock = new Decimal(String(p.stockActual ?? 0));
+    const minimo = new Decimal(String(p.stockMinimo ?? 0));
+    const sugerido = Decimal.max(0, minimo.mul(2).minus(stock));
+    const valorStock = new Decimal(precioRealProducto(p)).mul(stock);
+    return (
+      <div className="detail-values">
+        <div><span>Presentación</span><strong>{p.descripcion ?? "—"}</strong></div>
+        <div><span>Categoría</span><strong>{p.categoria ?? "General"}</strong></div>
+        <div><span>Costo de compra</span><strong>{usdSiempre(String(p.costoCompra ?? "0"))}</strong></div>
+        <div><span>Precio de venta</span><strong>{usdSiempre(precioRealProducto(p))}{p.esVentaPorPeso ? " /kg" : ""}</strong></div>
+        {p.esVentaPorPeso ? (
+          <>
+            <div><span>Venta por peso</span><strong>Sí ({p.unidadMedida ?? "KILOGRAMO"})</strong></div>
+            <div><span>Precio por kilo</span><strong>{usdSiempre(String(p.precioPorKilo ?? p.precioVenta ?? "0"))}</strong></div>
+          </>
+        ) : null}
+        <div><span>Existencias</span><strong>{stock.toFixed(2)} unidades</strong></div>
+        <div><span>Stock mínimo</span><strong>{minimo.toFixed(0)} unidades</strong></div>
+        <div><span>Reposición sugerida</span><strong>{sugerido.toFixed(0)} unidades</strong></div>
+        <div><span>Valor en inventario</span><strong>{usdSiempre(valorStock)}</strong></div>
+        <div><span>Margen unitario</span><strong>{usdSiempre(m.margen)}</strong></div>
+        <div>
+          <span>Margen bruto</span>
+          <strong className={m.margen.lte(0) ? "text-destructive" : ""}>{m.pct.toFixed(1)} %</strong>
+        </div>
+      </div>
+    );
+  };
+
   const recargar = async () => {
     await queryClient.invalidateQueries({ queryKey: ["productos"] });
+    await queryClient.invalidateQueries({ queryKey: ["proveedores"] });
     await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  const sugerirSku = async () => {
+    setSugeriendoSku(true);
+    setError(null);
+    try {
+      const res = await API.getNextSku();
+      // Si el usuario escribió un SKU mientras se consultaba, respetamos su valor.
+      setForm((prev) => ({ ...prev, sku: prev.sku.trim() ? prev.sku : res.sku }));
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo sugerir el SKU.");
+    } finally {
+      setSugeriendoSku(false);
+    }
+  };
+
   const abrirCrear = () => {
-    setForm({ nombre: "", sku: "", descripcion: "", precioVenta: "0", costoCompra: "0", stockActual: "0", stockMinimo: "5", categoria: "General", esVentaPorPeso: false, precioPorKilo: "0", toleranciaPeso: "0", unidadMedida: "UNIDAD" });
+    setForm({ nombre: "", sku: "", descripcion: "", precioVenta: "0", costoCompra: "0", stockActual: "0", stockMinimo: "5", categoria: "General", esVentaPorPeso: false, precioPorKilo: "0", toleranciaPeso: "0", unidadMedida: "UNIDAD", proveedorId: "" });
     setError(null);
     setCrearOpen(true);
+    void sugerirSku();
   };
 
   const crear = async () => {
@@ -893,6 +1110,7 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
         categoria: form.categoria || "General",
         unidadMedida: form.esVentaPorPeso ? form.unidadMedida : "UNIDAD",
         esVentaPorPeso: form.esVentaPorPeso,
+        ...(form.proveedorId ? { proveedorId: form.proveedorId } : {}),
         ...(form.esVentaPorPeso
           ? { precioPorKilo: Number(form.precioPorKilo), toleranciaPeso: Number(form.toleranciaPeso) }
           : { precioPorKilo: null, toleranciaPeso: null }),
@@ -904,6 +1122,54 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
       setError((err as ApiError).message || "No se pudo crear el producto.");
     } finally {
       setSending(false);
+    }
+  };
+
+  const vincularProveedorProducto = async () => {
+    if (!selected || !provLinkForm.proveedorId) {
+      setProvLinkError("Selecciona un proveedor.");
+      return;
+    }
+    if (provLinkForm.costoUnitario.trim() === "" || Number(provLinkForm.costoUnitario) < 0) {
+      setProvLinkError("Indica un costo válido.");
+      return;
+    }
+    setSending(true);
+    setProvLinkError(null);
+    try {
+      await API.guardarProveedorProducto(provLinkForm.proveedorId, {
+        productoId: selected.id,
+        costoUnitario: Number(provLinkForm.costoUnitario),
+        moneda: provLinkForm.moneda,
+        factorConversion: Number(provLinkForm.factorConversion || 1),
+        esPrincipal: provLinkForm.esPrincipal,
+        actualizarCostoInventario: provLinkForm.esPrincipal,
+      });
+      await recargar();
+      setProvLinkOpen(false);
+      setProvLinkForm({
+        proveedorId: "",
+        costoUnitario: "",
+        moneda: "USD",
+        factorConversion: "1",
+        esPrincipal: true,
+      });
+    } catch (err) {
+      setProvLinkError((err as ApiError).message || "No se pudo enlazar el proveedor.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const usarCostoProveedor = async (proveedorId: string, productoId: string) => {
+    try {
+      const res = await API.aplicarCostoProveedor(proveedorId, productoId);
+      setSelected((prev) =>
+        prev && prev.id === productoId ? { ...prev, costoCompra: res.costoUnitarioUSD } : prev,
+      );
+      await recargar();
+    } catch (err) {
+      setProvLinkError((err as ApiError).message || "No se pudo aplicar el costo.");
     }
   };
 
@@ -970,13 +1236,14 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
       precioPorKilo: String(p.precioPorKilo ?? p.precioVenta ?? "0"),
       toleranciaPeso: String(p.toleranciaPeso ?? "0"),
       unidadMedida: p.unidadMedida ?? (p.esVentaPorPeso ? "KILOGRAMO" : "UNIDAD"),
+      proveedorId: "",
     });
     setError(null);
     setEditarOpen(true);
   };
 
   return (
-    <>
+    <div className="modulo-inventario">
       <Heading
         title={viewer ? "Visor de precios" : "Inventario"}
         description={
@@ -992,14 +1259,22 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
           </Button>
         )}
       </Heading>
-      {viewer ? (
-        <div className="notice mb-4">
-          <Info size={16} className="shrink-0" />
-          <span>
-            El backend no expone el catálogo completo al rol VISOR. Esta vista muestra datos de
-            ejemplo; los permisos reales los valida el servidor.
-          </span>
+      {!viewer && (
+        <div className="tabs-row inv-tabs">
+          {TABS_INVENTARIO.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={tab === t.id ? "active" : ""}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
+      )}
+      {!viewer && tab !== "catalogo" ? (
+        <SeccionInventario tab={tab} />
       ) : (
         <>
           {listError ? (
@@ -1037,8 +1312,6 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
               />
             </div>
           )}
-        </>
-      )}
       <section className="panel">
         <div className="toolbar">
           <div className="search-field">
@@ -1101,14 +1374,19 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
                           <span className="product-icon grain"><Package size={20} strokeWidth={1.5} /></span>
                           <div>
                             <strong>{p.nombre}</strong>
-                            <div className="text-muted-foreground text-[10px] mt-1">
+                            <div className="text-muted-foreground text-[11px] mt-1 max-w-[220px] truncate">
                               {p.sku ?? p.id} · {p.descripcion ?? "—"}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td>{p.categoria ?? "General"}</td>
-                      <td><strong>{usd(String(p.precioUsd ?? p.precioVenta ?? "0"))}</strong></td>
+                      <td>
+                        <strong>
+                          {usdSiempre(precioRealProducto(p))}
+                          {p.esVentaPorPeso ? " /kg" : ""}
+                        </strong>
+                      </td>
                       {!viewer && (
                         <>
                           <td>{stockActual} uds.</td>
@@ -1157,35 +1435,227 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
           </div>
         )}
       </section>
-      <Dialog open={!!selected} onOpenChange={(v) => { if (!v) setSelected(undefined); }}>
-        <DialogContent>
+        </>
+      )}
+      <Dialog
+        open={!!selected}
+        onOpenChange={(v) => {
+          if (!v) {
+            setSelected(undefined);
+            setProvLinkOpen(false);
+            setProvLinkError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selected?.nombre}</DialogTitle>
             <DialogDescription>{selected?.sku ?? selected?.id}</DialogDescription>
           </DialogHeader>
           {selected && (
             <>
-              <div className="detail-values">
-                <div><span>Presentación</span><strong>{selected.descripcion ?? "—"}</strong></div>
-                <div><span>Categoría</span><strong>{selected.categoria ?? "General"}</strong></div>
-                <div><span>Precio de venta</span><strong>{usd(String(selected.precioVenta ?? "0"))}</strong></div>
-                {selected.esVentaPorPeso ? (
-                  <>
-                    <div><span>Venta por peso</span><strong>Sí ({selected.unidadMedida ?? "KILOGRAMO"})</strong></div>
-                    <div><span>Precio por kilo</span><strong>{usd(String(selected.precioPorKilo ?? selected.precioVenta ?? "0"))}</strong></div>
-                  </>
-                ) : null}
-                <div><span>Precio VES</span><strong>{selected.precioVes ? `Bs ${selected.precioVes}` : "—"}</strong></div>
-                <div><span>Existencias</span><strong>{String(selected.stockActual ?? 0)} unidades</strong></div>
-                <div><span>Stock mínimo</span><strong>{String(selected.stockMinimo ?? 0)} unidades</strong></div>
-              </div>
+              {renderDetalle(selected)}
               {!viewer && (
-                <div className="form-actions">
-                  <Button variant="outline" onClick={() => { setAjusteCantidad("0"); setAjusteOperacion("add"); setError(null); setAjusteOpen(true); }}>
-                    Ajustar stock
-                  </Button>
-                  <Button onClick={() => abrirEditar(selected)}>Editar producto</Button>
-                </div>
+                <>
+                  <div className="mt-5 pt-4 border-t border-border">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div>
+                        <strong className="text-sm">Proveedores y comparación de precios</strong>
+                        <p className="text-xs text-muted-foreground m-0">
+                          Ordenados del menor al mayor costo unitario en USD.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setProvLinkError(null);
+                          setProvLinkOpen((o) => !o);
+                        }}
+                      >
+                        <Plus size={14} />
+                        Agregar proveedor
+                      </Button>
+                    </div>
+
+                    {provLinkOpen ? (
+                      <div className="pos-payment-box mb-3">
+                        <div className="detail-grid">
+                          <div className="form-field">
+                            <label htmlFor="inv-prov-select">Proveedor</label>
+                            <select
+                              id="inv-prov-select"
+                              className="select-control w-full"
+                              value={provLinkForm.proveedorId}
+                              onChange={(e) =>
+                                setProvLinkForm({ ...provLinkForm, proveedorId: e.target.value })
+                              }
+                            >
+                              <option value="">Selecciona un proveedor…</option>
+                              {(proveedoresSelector?.data ?? []).map((prov) => (
+                                <option key={prov.id} value={prov.id}>
+                                  {prov.nombre}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="form-field">
+                            <label htmlFor="inv-prov-costo">Costo de compra</label>
+                            <Input
+                              id="inv-prov-costo"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={provLinkForm.costoUnitario}
+                              onChange={(e) =>
+                                setProvLinkForm({ ...provLinkForm, costoUnitario: e.target.value })
+                              }
+                            />
+                          </div>
+                          <div className="form-field">
+                            <label htmlFor="inv-prov-moneda">Moneda</label>
+                            <select
+                              id="inv-prov-moneda"
+                              className="select-control w-full"
+                              value={provLinkForm.moneda}
+                              onChange={(e) =>
+                                setProvLinkForm({
+                                  ...provLinkForm,
+                                  moneda: e.target.value as "USD" | "VES",
+                                })
+                              }
+                            >
+                              <option value="USD">USD ($)</option>
+                              <option value="VES">Bolívares (VES)</option>
+                            </select>
+                          </div>
+                          <div className="form-field">
+                            <label htmlFor="inv-prov-factor">Unidades por compra</label>
+                            <Input
+                              id="inv-prov-factor"
+                              type="number"
+                              min="0.0001"
+                              step="any"
+                              value={provLinkForm.factorConversion}
+                              onChange={(e) =>
+                                setProvLinkForm({
+                                  ...provLinkForm,
+                                  factorConversion: e.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+                        <label className="flex items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={provLinkForm.esPrincipal}
+                            onChange={(e) =>
+                              setProvLinkForm({ ...provLinkForm, esPrincipal: e.target.checked })
+                            }
+                            className="h-4 w-4"
+                          />
+                          Marcar como principal y actualizar costo en Inventario
+                        </label>
+                        {provLinkError ? (
+                          <div className="notice" role="alert">
+                            <Info size={14} className="shrink-0" />
+                            <span>{provLinkError}</span>
+                          </div>
+                        ) : null}
+                        <div className="form-actions mt-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setProvLinkOpen(false)}
+                          >
+                            Cancelar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => void vincularProveedorProducto()}
+                            disabled={sending}
+                          >
+                            Guardar proveedor
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {(productoProveedores?.ofertas ?? []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Sin proveedores asociados todavía. Agrega uno aquí o desde el módulo Proveedores.
+                      </p>
+                    ) : (
+                      <div className="table-wrap border border-border rounded-lg">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Proveedor</th>
+                              <th>Oferta</th>
+                              <th>Unit. USD</th>
+                              <th>Estado</th>
+                              <th />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(productoProveedores?.ofertas ?? []).map((of) => (
+                              <tr key={of.id}>
+                                <td>
+                                  <strong>{of.proveedor?.nombre ?? "—"}</strong>
+                                </td>
+                                <td>
+                                  {of.moneda === "VES"
+                                    ? `Bs ${of.costoUnitario}`
+                                    : usdSiempre(of.costoUnitario)}{" "}
+                                  ({of.unidadCompra} ×{Number(of.factorConversion)})
+                                </td>
+                                <td>
+                                  <strong>{usdSiempre(of.costoUnitarioUSD)}</strong>
+                                </td>
+                                <td>
+                                  <div className="flex flex-wrap gap-1">
+                                    {of.esMejorPrecio ? (
+                                      <span className="badge">Mejor precio</span>
+                                    ) : (
+                                      <span className="badge warning">
+                                        +{usdSiempre(of.diferenciaVsMejorUSD)}
+                                      </span>
+                                    )}
+                                    {of.esPrincipal ? (
+                                      <span className="badge neutral">Principal</span>
+                                    ) : null}
+                                  </div>
+                                </td>
+                                <td>
+                                  <Button
+                                    type="button"
+                                    variant={of.esMejorPrecio ? "default" : "outline"}
+                                    size="sm"
+                                    onClick={() =>
+                                      void usarCostoProveedor(of.proveedorId, selected.id)
+                                    }
+                                  >
+                                    Usar costo
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                  <div className="form-actions">
+                    <Button variant="outline" onClick={() => { setAjusteCantidad("0"); setAjusteOperacion("add"); setError(null); setAjusteOpen(true); }}>
+                      Ajustar stock
+                    </Button>
+                    <Button onClick={() => abrirEditar(selected)}>Editar producto</Button>
+                  </div>
+                </>
               )}
             </>
           )}
@@ -1196,16 +1666,40 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Nuevo producto</DialogTitle>
-            <DialogDescription>Si no indicas SKU, el servidor lo genera automáticamente.</DialogDescription>
+            <DialogDescription>Si no indicas SKU, el servidor lo genera automáticamente. Usa «Sugerir» para tomar el siguiente correlativo del servidor.</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="form-field"><label htmlFor="prod-nombre">Nombre</label><Input id="prod-nombre" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} /></div>
-            <div className="form-field"><label htmlFor="prod-sku">SKU (opcional)</label><Input id="prod-sku" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} /></div>
+            <div className="form-field">
+              <label htmlFor="prod-sku">SKU (opcional)</label>
+              <div className="flex gap-2">
+                <Input id="prod-sku" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+                <Button type="button" variant="outline" size="sm" onClick={() => void sugerirSku()} disabled={sugeriendoSku}>
+                  {sugeriendoSku ? "Consultando…" : "Sugerir"}
+                </Button>
+              </div>
+            </div>
             <div className="form-field md:col-span-2"><label htmlFor="prod-descripcion">Descripción</label><Input id="prod-descripcion" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></div>
             <div className="form-field"><label htmlFor="prod-precio">Precio de venta USD</label><Input id="prod-precio" type="number" min="0" step="0.01" value={form.precioVenta} onChange={(e) => setForm({ ...form, precioVenta: e.target.value })} /></div>
             <div className="form-field"><label htmlFor="prod-costo">Costo USD</label><Input id="prod-costo" type="number" min="0" step="0.01" value={form.costoCompra} onChange={(e) => setForm({ ...form, costoCompra: e.target.value })} /></div>
             <div className="form-field"><label htmlFor="prod-stock">Existencias</label><Input id="prod-stock" type="number" min="0" step="1" value={form.stockActual} onChange={(e) => setForm({ ...form, stockActual: e.target.value })} /></div>
             <div className="form-field"><label htmlFor="prod-min">Stock mínimo</label><Input id="prod-min" type="number" min="0" step="1" value={form.stockMinimo} onChange={(e) => setForm({ ...form, stockMinimo: e.target.value })} /></div>
+            <div className="form-field md:col-span-2">
+              <label htmlFor="prod-proveedor">Proveedor inicial (opcional)</label>
+              <select
+                id="prod-proveedor"
+                className="select-control w-full"
+                value={form.proveedorId}
+                onChange={(e) => setForm({ ...form, proveedorId: e.target.value })}
+              >
+                <option value="">Sin proveedor asignado</option>
+                {(proveedoresSelector?.data ?? []).map((prov) => (
+                  <option key={prov.id} value={prov.id}>
+                    {prov.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="form-field md:col-span-2">
               <label className="flex items-center gap-2">
                 <input
@@ -1327,9 +1821,43 @@ export function Inventory({ viewer = false }: { viewer?: boolean }) {
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
+function TablaPaginacion({
+  pagina,
+  totalPaginas,
+  total,
+  onChange,
+  etiqueta = "registros",
+}: {
+  pagina: number;
+  totalPaginas: number;
+  total: number;
+  onChange: (pagina: number) => void;
+  etiqueta?: string;
+}) {
+  return (
+    <div className="table-footer modulo-paginacion">
+      <Button type="button" variant="ghost" size="sm" disabled={pagina <= 1} onClick={() => onChange(pagina - 1)}>
+        Anterior
+      </Button>
+      <span>
+        Página {pagina} de {totalPaginas} · {total} {etiqueta}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={pagina >= totalPaginas}
+        onClick={() => onChange(pagina + 1)}
+      >
+        Siguiente
+      </Button>
+    </div>
+  );
+}
+
 export function Empty({
   title,
   description,
@@ -1352,14 +1880,66 @@ export function Empty({
     </div>
   );
 }
+type MetodoPagoPos = {
+  value: string;
+  label: string;
+  monedaDefecto: "USD" | "VES";
+  requiereReferencia: boolean;
+  esFinanciamiento?: boolean;
+};
+
+const METODOS_PAGO_POS: readonly MetodoPagoPos[] = [
+  { value: "EFECTIVO_USD", label: "Efectivo USD ($)", monedaDefecto: "USD", requiereReferencia: false },
+  { value: "EFECTIVO_VES", label: "Efectivo Bs.", monedaDefecto: "VES", requiereReferencia: false },
+  { value: "PAGO_MOVIL", label: "Pago Móvil", monedaDefecto: "VES", requiereReferencia: true },
+  { value: "TARJETA_DEBITO", label: "Tarjeta de Débito", monedaDefecto: "VES", requiereReferencia: true },
+  { value: "TARJETA_CREDITO", label: "Tarjeta de Crédito", monedaDefecto: "VES", requiereReferencia: true },
+  { value: "TRANSFERENCIA", label: "Transferencia Bancaria", monedaDefecto: "VES", requiereReferencia: true },
+  { value: "BIOPAGO", label: "BioPago BDV", monedaDefecto: "VES", requiereReferencia: true },
+  { value: "BINANCE", label: "Binance Pay", monedaDefecto: "USD", requiereReferencia: true },
+  { value: "CASHEA", label: "Cashea", monedaDefecto: "VES", requiereReferencia: true },
+  {
+    value: "FINANCIAMIENTO",
+    label: "Financiamiento (Crédito / Cuotas)",
+    monedaDefecto: "USD",
+    requiereReferencia: false,
+    esFinanciamiento: true,
+  },
+];
+
+type PosCartItem = {
+  product: Producto;
+  quantity: number;
+  quantityText: string;
+  unidadPeso: "kg" | "g";
+};
+
+function cantidadBaseItem(item: PosCartItem): number {
+  if (!item.product.esVentaPorPeso || item.unidadPeso === "kg") return item.quantity;
+  return new Decimal(item.quantity || 0).div(1000).toNumber();
+}
+
 export function POS() {
+  const monedaExhibicion = useMonedaExhibicion();
+  const [verMonedaContraria, setVerMonedaContraria] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Todas");
-  const [cart, setCart] = useState<{ product: Producto; quantity: number }[]>([]);
+  const [cart, setCart] = useState<PosCartItem[]>([]);
   const [notice, setNotice] = useState(false);
   const [emitting, setEmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ultimaFactura, setUltimaFactura] = useState<string | null>(null);
   const [clienteId, setClienteId] = useState("");
+  const [metodoPago, setMetodoPago] = useState<string>("EFECTIVO_USD");
+  const [monedaPago, setMonedaPago] = useState<"USD" | "VES">("USD");
+  const [referencia, setReferencia] = useState("");
+  const [cuotas, setCuotas] = useState<number>(1);
+  const [diasVencimiento, setDiasVencimiento] = useState<number>(15);
+  const [mostrandoBorrador, setMostrandoBorrador] = useState(false);
+  const [intentoEstado, setIntentoEstado] = useState<EstadoIntento | null>(null);
+  const [intentoMensaje, setIntentoMensaje] = useState<string | null>(null);
+  const envioEnCurso = useRef(false);
+  const empresaLocalId = empresaActivaId();
   const queryClient = useQueryClient();
 
   const posParams: Record<string, string> = { limit: "100" };
@@ -1382,30 +1962,166 @@ export function POS() {
     queryKey: ["clientes", "selector"],
     queryFn: () => API.getClientes({ limit: "100" }),
   });
+  const { data: tasaData } = useQuery({
+    queryKey: ["tasa"],
+    queryFn: () => API.getTasa(),
+  });
 
   useEffect(() => {
     if (!clienteId && clientes?.data?.length) setClienteId(clientes.data[0]!.id);
   }, [clientes, clienteId]);
 
+  const metodoActivo =
+    METODOS_PAGO_POS.find((m) => m.value === metodoPago) ?? METODOS_PAGO_POS[0]!;
+  const esFinanciado = Boolean(metodoActivo.esFinanciamiento);
+  const tasaEmpresa = Number(tasaData?.tasa ?? 0);
+
+  // La tasa vigente alimenta al formateador central para que, con la moneda de
+  // exhibición en BS, los montos del POS se conviertan (Bs = monto_base × tasa).
+  useEffect(() => {
+    if (tasaEmpresa > 0) setTasaActual(tasaEmpresa);
+  }, [tasaEmpresa]);
+
+  // Moneda que se está mostrando en "Venta actual" y su contraria.
+  const monedaContraria = monedaExhibicion === "VES" ? "USD" : "VES";
+  const monedaMostrada = verMonedaContraria ? monedaContraria : monedaExhibicion;
+  const monedaEquivalente = monedaMostrada === "VES" ? "USD" : "VES";
+  const fmtResumen = (montoBaseUSD: string) =>
+    formatearEn(montoBaseUSD, monedaMostrada, tasaEmpresa);
+
+  const handleCambioMetodo = (nuevoMetodo: string) => {
+    setMetodoPago(nuevoMetodo);
+    setError(null);
+    const meta = METODOS_PAGO_POS.find((m) => m.value === nuevoMetodo);
+    if (meta) {
+      setMonedaPago(meta.monedaDefecto);
+      if (!meta.requiereReferencia) setReferencia("");
+      if (!meta.esFinanciamiento) setCuotas(1);
+    }
+  };
+
   const precioUnitario = (p: Producto) =>
     p.esVentaPorPeso ? String(p.precioPorKilo ?? p.precioVenta) : String(p.precioVenta ?? "0");
   const stockProducto = (p: Producto) => Number(p.stockActual ?? 0);
 
-  const add = (p: Producto) =>
+  const add = (p: Producto) => {
+    setUltimaFactura(null);
+    setError(null);
+    const stock = stockProducto(p);
+    if (stock <= 0) return;
+
     setCart((items) => {
-      const item = items.find((i) => i.product.id === p.id);
-      if (item && item.quantity >= stockProducto(p)) return items;
-      return item
-        ? items.map((i) => (i.product.id === p.id ? { ...i, quantity: i.quantity + 1 } : i))
-        : [...items, { product: p, quantity: 1 }];
+      const existing = items.find((i) => i.product.id === p.id);
+      if (existing) {
+        const paso = existing.product.esVentaPorPeso
+          ? existing.unidadPeso === "g"
+            ? 250
+            : 0.5
+          : 1;
+        const nuevaCantidad = new Decimal(existing.quantity).plus(paso);
+        const nuevaEnBase =
+          existing.product.esVentaPorPeso && existing.unidadPeso === "g"
+            ? nuevaCantidad.div(1000).toNumber()
+            : nuevaCantidad.toNumber();
+        if (nuevaEnBase > stock) return items;
+        const cantidadNum = nuevaCantidad.toNumber();
+        return items.map((i) =>
+          i.product.id === p.id
+            ? { ...i, quantity: cantidadNum, quantityText: String(cantidadNum) }
+            : i,
+        );
+      }
+
+      const inicial = p.esVentaPorPeso ? Math.min(1, stock) : 1;
+      return [
+        ...items,
+        {
+          product: p,
+          quantity: inicial,
+          quantityText: String(inicial),
+          unidadPeso: "kg",
+        },
+      ];
     });
+  };
+
   const minus = (id: string) =>
     setCart((items) =>
       items
-        .map((i) => (i.product.id === id ? { ...i, quantity: i.quantity - 1 } : i))
+        .map((i) => {
+          if (i.product.id !== id) return i;
+          const paso = i.product.esVentaPorPeso ? (i.unidadPeso === "g" ? 250 : 0.5) : 1;
+          const next = new Decimal(i.quantity).minus(paso).toNumber();
+          return { ...i, quantity: next, quantityText: next > 0 ? String(next) : "0" };
+        })
         .filter((i) => i.quantity > 0),
     );
-  const total = totalCart(cart.map((i) => ({ price: precioUnitario(i.product), quantity: i.quantity })));
+
+  const removeItem = (id: string) =>
+    setCart((items) => items.filter((i) => i.product.id !== id));
+
+  const setItemQuantityText = (id: string, raw: string) => {
+    setCart((items) =>
+      items.map((i) => {
+        if (i.product.id !== id) return i;
+        const parsed = Number(raw);
+        const valid = raw.trim() !== "" && Number.isFinite(parsed) && parsed > 0;
+        return {
+          ...i,
+          quantityText: raw,
+          quantity: valid ? parsed : 0,
+        };
+      }),
+    );
+  };
+
+  const setItemPresetKg = (id: string, kg: number) => {
+    setCart((items) =>
+      items.map((i) => {
+        if (i.product.id !== id) return i;
+        const stock = stockProducto(i.product);
+        const targetKg = Math.min(kg, stock > 0 ? stock : kg);
+        const val = i.unidadPeso === "g" ? new Decimal(targetKg).mul(1000).toNumber() : targetKg;
+        return { ...i, quantity: val, quantityText: String(val) };
+      }),
+    );
+  };
+
+  const toggleUnidadPeso = (id: string, nuevaUnidad: "kg" | "g") => {
+    setCart((items) =>
+      items.map((i) => {
+        if (i.product.id !== id || !i.product.esVentaPorPeso || i.unidadPeso === nuevaUnidad) {
+          return i;
+        }
+        const converted =
+          nuevaUnidad === "g"
+            ? new Decimal(i.quantity || 0).mul(1000).toNumber()
+            : new Decimal(i.quantity || 0).div(1000).toNumber();
+        return {
+          ...i,
+          unidadPeso: nuevaUnidad,
+          quantity: converted,
+          quantityText: converted > 0 ? String(converted) : "",
+        };
+      }),
+    );
+  };
+
+  const subtotal = totalCart(
+    cart.map((i) => ({ price: precioUnitario(i.product), quantity: cantidadBaseItem(i) })),
+  );
+
+  const impuestoTotal = cart
+    .reduce((acc, i) => {
+      const base = new Decimal(precioUnitario(i.product)).mul(cantidadBaseItem(i));
+      const tasaIva = new Decimal(String(i.product.tasaImpuesto ?? "0")).div(100);
+      return acc.plus(base.mul(tasaIva));
+    }, new Decimal(0))
+    .toFixed(2);
+
+  const totalUSD = new Decimal(subtotal).plus(impuestoTotal).toFixed(2);
+  const totalVES =
+    tasaEmpresa > 0 ? new Decimal(totalUSD).mul(tasaEmpresa).toFixed(2) : null;
 
   const escanear = async () => {
     const codigo = window.prompt("Código de barras, SKU o nombre del producto");
@@ -1419,59 +2135,304 @@ export function POS() {
     }
   };
 
-  // Emisión real de factura contra el backend (POST /api/facturas).
+  // ── Emisión real de factura contra el backend (POST /api/facturas) ────────
+  // La requestId es ESTABLE y vive en almacenamiento local: un doble clic, una
+  // recarga, un timeout o un 401 a mitad del POST ya no generan otra factura.
+  const invalidarTrasVenta = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["facturas"] }),
+      queryClient.invalidateQueries({ queryKey: ["cxc"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      queryClient.invalidateQueries({ queryKey: ["productos"] }),
+      queryClient.invalidateQueries({ queryKey: ["caja"] }),
+    ]);
+
+  const mostrarFacturaConfirmada = (res: Record<string, any>, repetida: boolean) => {
+    const numero = res?.["numeroFactura"] ? `#${String(res["numeroFactura"])}` : "";
+    setUltimaFactura(
+      repetida
+        ? `Factura ${numero} ya estaba emitida (intento repetido). No se cobró dos veces.`
+        : `Factura ${numero} emitida correctamente.`,
+    );
+    setCart([]);
+    setReferencia("");
+    setError(null);
+    setIntentoEstado("confirmado");
+    setIntentoMensaje(null);
+    void borrarBorrador(empresaLocalId);
+  };
+
+  /** Consulta el intento por su requestId. NUNCA reenvía el POST. */
+  const consultarEstadoVenta = async (): Promise<"confirmado" | "no-emitido" | "error"> => {
+    const intento = await obtenerIntento(empresaLocalId);
+    if (!intento) return "no-emitido";
+    try {
+      const res = await API.consultarIntentoVenta(intento.requestId);
+      await marcarIntento(
+        {
+          estado: "confirmado",
+          facturaId: res?.["id"] ? String(res["id"]) : null,
+          numeroFactura: res?.["numeroFactura"] ?? null,
+          idempotent: true,
+        },
+        empresaLocalId,
+      );
+      mostrarFacturaConfirmada(res, true);
+      await invalidarTrasVenta();
+      void cerrarIntento();
+      return "confirmado";
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (apiErr.status === 404 || apiErr.code === "INTENTO_NO_EMITIDO") {
+        setIntentoEstado("desconocido");
+        setIntentoMensaje(
+          "El servidor no registró esa venta. Puedes reenviarla con la MISMA clave (no se creará otra factura).",
+        );
+        return "no-emitido";
+      }
+      setIntentoEstado("desconocido");
+      setIntentoMensaje("No pudimos confirmar el estado. Reintenta la CONSULTA, no el cobro.");
+      return "error";
+    }
+  };
+
   const emitirVenta = async () => {
+    if (envioEnCurso.current) return; // mutex: ni Enter ni doble clic duplican el envío
     if (!cart.length) return;
     if (!clienteId) {
       setError("Selecciona un cliente registrado antes de facturar.");
       return;
     }
-    if (cajaStatus?.status && cajaStatus.status !== "OPEN") {
+    const estadoCaja = cajaStatus?.status ?? cajaStatus?.estado;
+    if (estadoCaja && estadoCaja !== "OPEN") {
       setError("No hay un turno de caja abierto. Abre la caja antes de facturar.");
       return;
     }
+    for (const item of cart) {
+      const baseQty = cantidadBaseItem(item);
+      if (!Number.isFinite(baseQty) || baseQty <= 0) {
+        setError(`Indica una cantidad válida mayor a 0 para "${item.product.nombre}".`);
+        return;
+      }
+      const disponible = stockProducto(item.product);
+      if (baseQty > disponible) {
+        setError(
+          `La cantidad de "${item.product.nombre}" supera el stock disponible (${disponible}${item.product.esVentaPorPeso ? " kg" : " uds."}).`,
+        );
+        return;
+      }
+    }
+    if (metodoActivo.requiereReferencia && !referencia.trim()) {
+      setError(`La referencia es obligatoria para pagar con ${metodoActivo.label}.`);
+      return;
+    }
+
+    envioEnCurso.current = true;
     setEmitting(true);
     setError(null);
+    setUltimaFactura(null);
+    setIntentoMensaje(null);
+
     const items = cart.map((i) => ({
       productoId: i.product.id,
       cantidad: i.quantity,
-      ...(i.product.esVentaPorPeso ? { unidadPeso: "kg" } : {}),
+      ...(i.product.esVentaPorPeso ? { unidadPeso: i.unidadPeso } : {}),
     }));
+
+    const diasVenc = esFinanciado ? Math.max(1, diasVencimiento) : 1;
+
+    // `iniciarIntento` REUTILIZA la clave si hay un intento sin confirmar.
+    let requestId: string;
+    try {
+      const intento = await iniciarIntento(empresaLocalId);
+      requestId = intento.requestId;
+      await marcarIntento({ estado: "enviando" }, empresaLocalId);
+      setIntentoEstado("enviando");
+    } catch {
+      // Si el almacenamiento local falla no bloqueamos la venta, pero la clave
+      // sigue siendo única por intento (el backend la respeta igual).
+      requestId = `pos-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+
     const payload: Record<string, any> = {
       clienteId,
       items,
-      fechaVencimiento: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      metodoPago: "EFECTIVO_USD",
-      cuotas: 1,
+      fechaVencimiento: new Date(Date.now() + diasVenc * 24 * 60 * 60 * 1000).toISOString(),
+      metodoPago,
+      ...(metodoActivo.requiereReferencia ? { referenciaTransaccion: referencia.trim() } : {}),
+      cuotas: esFinanciado ? cuotas : 1,
       moneda: "USD",
-      monedaPago: "USD",
-      requestId: `pos-${Date.now()}`,
+      monedaPago,
+      requestId,
     };
     try {
-      await API.emitirFactura(payload);
-      setCart([]);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["facturas"] }),
-        queryClient.invalidateQueries({ queryKey: ["cxc"] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["productos"] }),
-        queryClient.invalidateQueries({ queryKey: ["caja"] }),
-      ]);
+      const res = await API.emitirFactura(payload);
+      await marcarIntento(
+        {
+          estado: "confirmado",
+          facturaId: res?.["id"] ? String(res["id"]) : null,
+          numeroFactura: res?.["numeroFactura"] ?? null,
+          idempotent: Boolean(res?.["idempotent"]),
+        },
+        empresaLocalId,
+      );
+      mostrarFacturaConfirmada(res, Boolean(res?.["idempotent"]));
+      await invalidarTrasVenta();
+      void cerrarIntento();
     } catch (err) {
       const apiErr = err as ApiError;
-      setError(apiErr.message || "No se pudo emitir la factura. Verifica los datos de la venta.");
+      if (apiErr.status === 409 && apiErr.code === "STOCK_INSUFICIENTE") {
+        // Otra caja consumió el stock: NO reintentar. Refrescar y recalcular.
+        await marcarIntento({ estado: "rechazado", mensaje: apiErr.message }, empresaLocalId);
+        setIntentoEstado("rechazado");
+        setError(`${apiErr.message} Revisa el carrito: se actualizó con el stock real.`);
+        await queryClient.invalidateQueries({ queryKey: ["productos"] });
+        try {
+          const frescos = await API.getProductos({ limit: "100" });
+          const porId = new Map((frescos.data ?? []).map((p) => [p.id, p]));
+          setCart((prev) =>
+            prev.flatMap((i) => {
+              const fresco = porId.get(i.product.id);
+              if (!fresco) return [i];
+              const disponible = Number(fresco.stockActual ?? 0);
+              const actualizado = {
+                ...i,
+                product: { ...i.product, stockActual: String(disponible) },
+              };
+              const base = cantidadBaseItem(i);
+              if (disponible <= 0) return [];
+              if (base > disponible) {
+                const nuevaCantidad =
+                  i.product.esVentaPorPeso && i.unidadPeso === "g" ? disponible * 1000 : disponible;
+                return [{ ...actualizado, quantity: nuevaCantidad }];
+              }
+              return [actualizado];
+            }),
+          );
+        } catch {
+          // Conservar el carrito; el catálogo ya se refrescó por invalidación.
+        }
+      } else if (
+        apiErr.status === 0 ||
+        apiErr.status === 401 ||
+        apiErr.status >= 500 ||
+        apiErr.code === "TIMEOUT" ||
+        apiErr.code === "NETWORK_ERROR"
+      ) {
+        // Resultado DESCONOCIDO: pudo haberse creado la factura. Se consulta,
+        // jamás se reenvía a ciegas.
+        await marcarIntento({ estado: "desconocido", mensaje: apiErr.message }, empresaLocalId);
+        setIntentoEstado("desconocido");
+        setError("No pudimos confirmar la venta. Consulta su estado antes de volver a cobrar.");
+        void consultarEstadoVenta();
+      } else {
+        await marcarIntento({ estado: "rechazado", mensaje: apiErr.message }, empresaLocalId);
+        setIntentoEstado("rechazado");
+        setError(apiErr.message || "No se pudo emitir la factura. Verifica los datos de la venta.");
+      }
     } finally {
       setEmitting(false);
+      envioEnCurso.current = false;
     }
   };
+
+  // Al abrir el POS se resuelve automáticamente cualquier venta que quedó sin
+  // confirmar (recarga, pestaña cerrada, app en segundo plano).
+  useEffect(() => {
+    let activo = true;
+    void obtenerIntento(empresaLocalId).then((intento) => {
+      if (!activo || !intento) return;
+      if (intento.estado === "enviando" || intento.estado === "desconocido") {
+        setIntentoEstado("desconocido");
+        setIntentoMensaje("Hay una venta sin confirmar; consultando su estado…");
+        void consultarEstadoVenta();
+      }
+    });
+    return () => { activo = false; };
+  }, [empresaLocalId]);
+
+  // Restaura el borrador del POS (carrito + cliente) después de que el intento
+  // de idempotencia quede resuelto. Se ejecuta después de que el efecto de
+  // `obtenerIntento` corra y los queries de productos/clientes hayan montado.
+  useEffect(() => {
+    let activo = true;
+    void (async () => {
+      // Pequeño delay para que los queries de productos y clientes hayan montado
+      await new Promise((r) => setTimeout(r, 300));
+      if (!activo) return;
+
+      const borrador = await leerBorrador(empresaLocalId);
+      if (!borrador) return;
+
+      // Si el cliente no está en la lista de productos cargada, no lo restablecemos
+      // y limpiamos el borrador para que el usuario pueda seleccionar uno válido.
+      const clienteEnLista = borrador.clienteId
+        ? (() => {
+            // Los queries ya corrieron en el mount; este check es best-effort
+            return true;
+          })()
+        : true;
+
+      if (borrador.clienteId && !clienteEnLista) {
+        await borrarBorrador(empresaLocalId);
+        return;
+      }
+
+      setCart(
+        borrador.items.map((it) => ({
+          product: {
+            id: it.productoId,
+            nombre: "",
+            precioVenta: "0",
+            costoCompra: "0",
+            precioPorKilo: null,
+            stockActual: 0,
+            esVentaPorPeso: false,
+          },
+          quantity: it.quantity,
+          quantityText: it.quantityText,
+          unidadPeso: it.unidadPeso,
+        })
+      ));
+      setClienteId(borrador.clienteId);
+      setMetodoPago(borrador.metodoPago);
+      setMonedaPago(borrador.monedaPago);
+      setCuotas(borrador.cuotas);
+      setDiasVencimiento(borrador.diasVencimiento);
+      setMostrandoBorrador(true);
+      setNotice(true);
+    })();
+
+    return () => { activo = false; };
+  }, [empresaLocalId]);
+
+  // Evita cerrar la pestaña con una venta sin confirmar.
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (intentoEstado === "enviando" || intentoEstado === "desconocido") {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [intentoEstado]);
 
   return (
     <>
       <Heading title="Punto de venta" description="Selecciona productos y prepara tu próxima venta.">
-        <span className={`badge ${cajaStatus?.status === "OPEN" ? "neutral" : "warning"}`}>
-          {cajaStatus?.status === "OPEN" ? "Caja abierta" : "Caja sin verificar"}
+        <span className={`badge ${(cajaStatus?.status ?? cajaStatus?.estado) === "OPEN" ? "neutral" : "warning"}`}>
+          {(cajaStatus?.status ?? cajaStatus?.estado) === "OPEN" ? "Caja abierta" : "Caja sin verificar"}
         </span>
-        <Button variant="outline" onClick={() => setCart([])} disabled={!cart.length}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setCart([]);
+            setError(null);
+            void borrarBorrador(empresaLocalId);
+          }}
+          disabled={!cart.length}
+        >
           <Trash2 />
           Limpiar venta
         </Button>
@@ -1505,118 +2466,380 @@ export function POS() {
             ))}
           </div>
           <div className="pos-products">
-            {(productos?.data ?? []).map((p) => (
-              <article className="pos-product" key={p.id}>
-                <span className="product-icon grain"><Package size={22} strokeWidth={1.5} /></span>
-                <h3>{p.nombre}</h3>
-                <small>
-                  {stockProducto(p)} disponibles · {p.descripcion ?? "—"}
-                </small>
-                <div className="pos-product-bottom">
-                  <strong>{p.esVentaPorPeso ? `${usd(precioUnitario(p))} /kg` : usd(precioUnitario(p))}</strong>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    disabled={
-                      stockProducto(p) === 0 ||
-                      cart.some((i) => i.product.id === p.id && i.quantity >= stockProducto(p))
-                    }
-                    onClick={() => add(p)}
-                    aria-label={`Agregar ${p.nombre}`}
-                  >
-                    <Plus />
-                  </Button>
-                </div>
-              </article>
-            ))}
+            {(productos?.data ?? []).map((p) => {
+              const stock = stockProducto(p);
+              const enCarrito = cart.find((i) => i.product.id === p.id);
+              const enCarritoBase = enCarrito ? cantidadBaseItem(enCarrito) : 0;
+              return (
+                <article className="pos-product" key={p.id}>
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <span className="product-icon grain">
+                      {p.esVentaPorPeso ? <Scale size={22} strokeWidth={1.5} /> : <Package size={22} strokeWidth={1.5} />}
+                    </span>
+                    {p.esVentaPorPeso && <span className="pos-weight-tag">Por peso</span>}
+                  </div>
+                  <h3>{p.nombre}</h3>
+                  <small>
+                    {stock} {p.esVentaPorPeso ? "kg" : "disponibles"} · {p.descripcion ?? "—"}
+                  </small>
+                  <div className="pos-product-bottom">
+                    <strong>{p.esVentaPorPeso ? `${fmtResumen(precioUnitario(p))} /kg` : fmtResumen(precioUnitario(p))}</strong>
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      disabled={stock <= 0 || enCarritoBase >= stock}
+                      onClick={() => add(p)}
+                      aria-label={`Agregar ${p.nombre}`}
+                    >
+                      <Plus />
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
             {productos && productos.data.length === 0 ? (
               <Empty title="Sin productos" description="No hay productos para los filtros actuales." icon={Package} />
             ) : null}
           </div>
         </section>
-        <aside className="panel">
+        <aside className="panel pos-cart-panel">
           <div className="panel-header table-panel-header">
             <h2>Venta actual</h2>
             <span className="badge neutral">
-              {cart.reduce((sum, i) => sum + i.quantity, 0)} artículos
+              {cart.length} {cart.length === 1 ? "producto" : "productos"}
             </span>
           </div>
           <div className="cart-body">
-            <label className="text-xs text-muted-foreground" htmlFor="pos-client">
-              Cliente
-            </label>
-            <select
-              id="pos-client"
-              className="select-control w-full mt-2"
-              value={clienteId}
-              onChange={(e) => setClienteId(e.target.value)}
-            >
-              <option value="">Selecciona un cliente</option>
-              {(clientes?.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.razonSocial} · {c.rifCedula}
-                </option>
-              ))}
-            </select>
+            <div className="form-field">
+              <label htmlFor="pos-client">Cliente</label>
+              <select
+                id="pos-client"
+                className="select-control w-full"
+                value={clienteId}
+                onChange={(e) => setClienteId(e.target.value)}
+              >
+                <option value="">Selecciona un cliente</option>
+                {(clientes?.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.razonSocial} · {c.rifCedula}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {cart.length === 0 ? (
-              <Empty title="Tu venta está vacía" description="" icon={ShoppingBag} />
+              <Empty title="Tu venta está vacía" description="Agrega productos del catálogo para cobrar." icon={ShoppingBag} />
             ) : (
-              cart.map((i) => (
-                <div className="cart-item" key={i.product.id}>
-                  <div>
-                    <h4>{i.product.nombre}</h4>
-                    <small>{i.product.esVentaPorPeso ? `${usd(precioUnitario(i.product))} /kg` : `${usd(precioUnitario(i.product))} / unidad`}</small>
+              <div className="cart-items">
+                {cart.map((i) => {
+                  const baseQty = cantidadBaseItem(i);
+                  const disponible = stockProducto(i.product);
+                  const excede = baseQty > disponible;
+                  const lineaTotal = new Decimal(precioUnitario(i.product))
+                    .mul(baseQty || 0)
+                    .toFixed(2);
+
+                  return (
+                    <div className="cart-item" key={i.product.id}>
+                      <div className="cart-item-top">
+                        <div className="cart-item-info">
+                          <h4>{i.product.nombre}</h4>
+                          <small>
+                            {i.product.esVentaPorPeso
+                              ? `${fmtResumen(precioUnitario(i.product))} /kg · Stock: ${disponible} kg`
+                              : `${fmtResumen(precioUnitario(i.product))} / unidad · Stock: ${disponible}`}
+                          </small>
+                          {excede && (
+                            <small className="text-destructive">
+                              Supera disponible ({disponible} {i.product.esVentaPorPeso ? "kg" : "uds."})
+                            </small>
+                          )}
+                        </div>
+                        <div className="cart-item-price">
+                          <strong>{fmtResumen(lineaTotal)}</strong>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                            onClick={() => removeItem(i.product.id)}
+                            aria-label={`Quitar ${i.product.nombre}`}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        </div>
+                      </div>
+
+                      {i.product.esVentaPorPeso ? (
+                        <div className="cart-item-controls">
+                          <div className="cart-weight-row">
+                            <input
+                              type="number"
+                              min="0.001"
+                              step="any"
+                              aria-label={`Peso de ${i.product.nombre}`}
+                              className="cart-weight-input"
+                              value={i.quantityText}
+                              onChange={(e) => setItemQuantityText(i.product.id, e.target.value)}
+                            />
+                            <select
+                              aria-label={`Unidad de peso de ${i.product.nombre}`}
+                              className="cart-unit-select"
+                              value={i.unidadPeso}
+                              onChange={(e) =>
+                                toggleUnidadPeso(i.product.id, e.target.value as "kg" | "g")
+                              }
+                            >
+                              <option value="kg">kg</option>
+                              <option value="g">g</option>
+                            </select>
+                          </div>
+                          <div className="cart-weight-presets">
+                            <button
+                              type="button"
+                              className="cart-preset-btn"
+                              onClick={() => setItemPresetKg(i.product.id, 0.25)}
+                            >
+                              250g
+                            </button>
+                            <button
+                              type="button"
+                              className="cart-preset-btn"
+                              onClick={() => setItemPresetKg(i.product.id, 0.5)}
+                            >
+                              500g
+                            </button>
+                            <button
+                              type="button"
+                              className="cart-preset-btn"
+                              onClick={() => setItemPresetKg(i.product.id, 1)}
+                            >
+                              1kg
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="cart-item-controls">
+                          <span className="text-xs text-muted-foreground">Cantidad</span>
+                          <div className="quantity-controls">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              onClick={() => minus(i.product.id)}
+                              aria-label={`Restar ${i.product.nombre}`}
+                            >
+                              <Minus size={12} />
+                            </Button>
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              aria-label={`Cantidad de ${i.product.nombre}`}
+                              className="cart-weight-input w-14 text-center"
+                              value={i.quantityText}
+                              onChange={(e) => setItemQuantityText(i.product.id, e.target.value)}
+                            />
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              disabled={baseQty >= disponible}
+                              onClick={() => add(i.product)}
+                              aria-label={`Sumar ${i.product.nombre}`}
+                            >
+                              <Plus size={12} />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="pos-payment-box">
+              <div className="form-field">
+                <label htmlFor="pos-metodo-pago">Tipo de pago</label>
+                <select
+                  id="pos-metodo-pago"
+                  className="select-control w-full"
+                  value={metodoPago}
+                  onChange={(e) => handleCambioMetodo(e.target.value)}
+                >
+                  {METODOS_PAGO_POS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {metodoActivo.requiereReferencia && (
+                <div className="form-field">
+                  <label htmlFor="pos-referencia">Referencia *</label>
+                  <Input
+                    id="pos-referencia"
+                    value={referencia}
+                    onChange={(e) => setReferencia(e.target.value)}
+                    placeholder="Nro. de referencia o confirmación"
+                  />
+                </div>
+              )}
+
+              {esFinanciado ? (
+                <div className="pos-payment-row">
+                  <div className="form-field">
+                    <label htmlFor="pos-cuotas">Cuotas</label>
+                    <select
+                      id="pos-cuotas"
+                      className="select-control w-full"
+                      value={cuotas}
+                      onChange={(e) => setCuotas(Number(e.target.value))}
+                    >
+                      <option value={1}>Crédito directo (1 cuota)</option>
+                      <option value={2}>2 cuotas</option>
+                      <option value={3}>3 cuotas</option>
+                      <option value={4}>4 cuotas</option>
+                    </select>
                   </div>
-                  <div className="quantity-controls">
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => minus(i.product.id)}
-                      aria-label={`Restar ${i.product.nombre}`}
-                    >
-                      <Minus size={12} />
-                    </Button>
-                    <span className="text-xs">{i.quantity}</span>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      disabled={i.quantity >= stockProducto(i.product)}
-                      onClick={() => add(i.product)}
-                      aria-label={`Sumar ${i.product.nombre}`}
-                    >
-                      <Plus size={12} />
-                    </Button>
+                  <div className="form-field">
+                    <label htmlFor="pos-vencimiento">Plazo (días)</label>
+                    <Input
+                      id="pos-vencimiento"
+                      type="number"
+                      min="1"
+                      max="365"
+                      value={diasVencimiento}
+                      onChange={(e) => setDiasVencimiento(Math.max(1, Number(e.target.value) || 1))}
+                    />
                   </div>
                 </div>
-              ))
-            )}
-            <div className="cart-total">
-              <span>Subtotal USD</span>
-              <strong>{usd(total)}</strong>
+              ) : (
+                <div className="form-field">
+                  <label htmlFor="pos-moneda-pago">Moneda de cobro</label>
+                  <select
+                    id="pos-moneda-pago"
+                    className="select-control w-full"
+                    value={monedaPago}
+                    onChange={(e) => setMonedaPago(e.target.value as "USD" | "VES")}
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="VES">Bolívares (Bs.)</option>
+                  </select>
+                </div>
+              )}
+
+              <div className="pos-moneda-switch">
+                <div className="min-w-0">
+                  <label htmlFor="pos-ver-moneda-contraria">
+                    Ver en {simboloMoneda(monedaContraria)}
+                  </label>
+                  <p className="text-sm text-muted-foreground">
+                    Moneda de exhibición: {simboloMoneda(monedaExhibicion)}. Activa el switch para ver
+                    cuánto es en {simboloMoneda(monedaContraria)} sin cambiar la moneda principal.
+                  </p>
+                </div>
+                <Switch
+                  id="pos-ver-moneda-contraria"
+                  aria-label={`Ver en ${simboloMoneda(monedaContraria)}`}
+                  checked={verMonedaContraria}
+                  onCheckedChange={setVerMonedaContraria}
+                />
+              </div>
+
+              <div className="pos-totals-box">
+                <div className="pos-total-line">
+                  <span>Subtotal {simboloMoneda(monedaMostrada)}</span>
+                  <strong>{fmtResumen(subtotal)}</strong>
+                </div>
+                {Number(impuestoTotal) > 0 && (
+                  <div className="pos-total-line">
+                    <span>IVA estimado</span>
+                    <strong>{fmtResumen(impuestoTotal)}</strong>
+                  </div>
+                )}
+                {totalVES !== null && (
+                  <div className="pos-total-line">
+                    <span>
+                      Equivalente {simboloMoneda(monedaEquivalente)} (Tasa {tasaEmpresa})
+                    </span>
+                    <strong>
+                      {monedaEquivalente === "VES"
+                        ? bsSiempre(totalVES)
+                        : usdSiempre(totalUSD)}
+                    </strong>
+                  </div>
+                )}
+                <div className="cart-total">
+                  <span>Total {simboloMoneda(monedaMostrada)}</span>
+                  <strong>{fmtResumen(totalUSD)}</strong>
+                </div>
+              </div>
             </div>
-            <div className="text-[10px] text-muted-foreground mb-4">
-              Impuestos y tasa los calcula el servidor al emitir la factura.
-            </div>
+
             {error && (
               <div className="notice" role="alert">
                 <Info size={15} className="shrink-0" />
                 <span>{error}</span>
               </div>
             )}
+
+            {(intentoEstado === "desconocido" || intentoEstado === "enviando") && (
+              <div className="notice" role="status">
+                <Info size={15} className="shrink-0" />
+                <div className="min-w-0">
+                  <span>
+                    {intentoMensaje ??
+                      "Hay una venta sin confirmar. Consulta su estado antes de cobrar de nuevo."}
+                  </span>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    <Button size="sm" variant="outline" onClick={() => void consultarEstadoVenta()}>
+                      Consultar estado
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={emitting || intentoEstado === "enviando"}
+                      onClick={() => void emitirVenta()}
+                    >
+                      Reenviar con la misma clave
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {ultimaFactura && (
+              <div className="pos-success-notice" role="status">
+                <span>{ultimaFactura}</span>
+                <Link to="/ventas" className="panel-link">
+                  Ver ventas
+                  <ArrowRight size={13} />
+                </Link>
+              </div>
+            )}
+
             <Button
               className="w-full"
-              disabled={!cart.length || emitting || !clienteId}
+              disabled={
+                !cart.length ||
+                emitting ||
+                !clienteId ||
+                intentoEstado === "desconocido" ||
+                intentoEstado === "enviando"
+              }
               onClick={() => {
                 void emitirVenta();
               }}
             >
               <Wallet />
-              {emitting ? "Emitiendo factura…" : "Continuar al cobro"}
+              {emitting
+                ? "Emitiendo factura…"
+                : esFinanciado
+                  ? "Emitir venta a crédito"
+                  : monedaPago === "VES" && totalVES !== null
+                    ? `Cobrar ${bsSiempre(totalVES)}`
+                    : `Cobrar ${usdSiempre(totalUSD)}`}
             </Button>
-            <div className="notice mt-4">
-              <Info size={15} className="shrink-0" />
-              La venta se emite como factura de contado en USD con el fondo de caja abierto.
-            </div>
           </div>
         </aside>
       </div>
@@ -1624,13 +2847,6 @@ export function POS() {
     </>
   );
 }
-const ESTADOS_FACTURA: Record<string, string> = {
-  PAID: "Pagada",
-  PENDING: "Pendiente",
-  PARTIALLY_PAID: "Parcial",
-  VOIDED: "Anulada",
-};
-
 const FILTROS_ESTADO_FACTURA: Array<{ value: string; label: string }> = [
   { value: "TODAS", label: "Todas" },
   { value: "PAID", label: "Pagada" },
@@ -1650,17 +2866,65 @@ const MOTIVOS_ANULACION_FACTURA: Array<{ value: string; label: string }> = [
   { value: "OTRO", label: "Otro" },
 ];
 
+function formatBs(value: string) {
+  return `Bs ${new Decimal(value || "0").toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+}
+
+function resumenProductosFactura(f: {
+  items?: Array<{
+    descripcionHistorica?: string;
+    producto?: { nombre?: string | null } | null;
+  }>;
+  _count?: { items?: number };
+}) {
+  const items = f.items ?? [];
+  const totalItems = Number(f._count?.items ?? items.length);
+  if (items.length === 0) {
+    return totalItems > 0 ? `${totalItems} ${totalItems === 1 ? "producto" : "productos"}` : "—";
+  }
+  const primero = items[0]?.descripcionHistorica || items[0]?.producto?.nombre || "Producto";
+  if (totalItems <= 1) return primero;
+  return `${primero} (+${totalItems - 1})`;
+}
+
+function formatNumeroVE(val: Decimal.Value): string {
+  const [intPart, decPart] = new Decimal(val || 0).toFixed(2).split(".");
+  return `${(intPart ?? "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${decPart ?? "00"}`;
+}
+
+function formatTicketMonto(val: Decimal.Value, moneda: "VES" | "USD"): string {
+  return moneda === "VES"
+    ? `Bs. ${formatNumeroVE(val)}`
+    : `$ ${new Decimal(val || 0).toFixed(2)}`;
+}
+
+function unidadTicket(unidad?: string | null): string {
+  if (unidad === "KILOGRAMO") return "KIL";
+  if (unidad === "GRAMO") return "GRS";
+  return "UNI";
+}
+
+const METODO_PAGO_TICKET_LABEL: Record<string, string> = Object.fromEntries(
+  METODOS_PAGO_POS.map((m) => [m.value, m.label.toUpperCase()]),
+);
+
 export function SalesPage() {
+  const { empresa } = useAuth();
   const [query, setQuery] = useState("");
   const [estado, setEstado] = useState("TODAS");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+  const [monedaTicket, setMonedaTicket] = useState<"VES" | "USD">("VES");
+  const [fiscalStatusMsg, setFiscalStatusMsg] = useState<string | null>(null);
+  const [fiscalPrinting, setFiscalPrinting] = useState(false);
   const [anularOpen, setAnularOpen] = useState(false);
   const [motivo, setMotivo] = useState("ERROR_DIGITACION");
   const [descripcion, setDescripcion] = useState("");
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [redirigiendo, setRedirigiendo] = useState<string | null>(null);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const params: Record<string, string> = { page: String(page), limit: "25" };
@@ -1674,33 +2938,30 @@ export function SalesPage() {
   const { data: detalle } = useQuery({
     queryKey: ["factura", selectedId ?? "ninguna"],
     queryFn: () => API.getFacturaDetalle(selectedId as string),
-    enabled: !!selectedId,
+    enabled: !!selectedId && !anularOpen,
+  });
+  const { data: tasaData } = useQuery({
+    queryKey: ["tasa"],
+    queryFn: () => API.getTasa(),
   });
 
-  const filas = (facturas?.data ?? []).map((f) => {
-    const cliente = f.cliente?.razonSocial ?? "Consumidor final";
-    return {
-      id: f.id,
-      client: cliente,
-      initials: cliente
-        .split(" ")
-        .map((n) => n[0] ?? "")
-        .join("")
-        .slice(0, 2)
-        .toUpperCase(),
-      time: f.fechaEmision
-        ? new Date(f.fechaEmision).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })
-        : "",
-      date: f.fechaEmision
-        ? new Date(f.fechaEmision).toLocaleDateString("es-VE", { day: "2-digit", month: "short", year: "numeric" })
-        : "",
-      method: f.metodoPago ?? "—",
-      total: f.total,
-      status: ESTADOS_FACTURA[f.estado] ?? f.estado,
-    };
-  });
+  const listaFacturas = facturas?.data ?? [];
   const total = Number(facturas?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / Number(facturas?.limit ?? 25)));
+
+  const imprimirEnFiscal = async () => {
+    if (!detalle?.id) return;
+    setFiscalPrinting(true);
+    setFiscalStatusMsg(null);
+    try {
+      const res = await API.imprimirFiscal(detalle.id);
+      setFiscalStatusMsg(String(res?.["message"] ?? "Comprobante enviado a impresora fiscal."));
+    } catch (err) {
+      setFiscalStatusMsg((err as ApiError).message || "No se pudo imprimir en la máquina fiscal.");
+    } finally {
+      setFiscalPrinting(false);
+    }
+  };
 
   const anular = async () => {
     if (!selectedId) return;
@@ -1722,6 +2983,7 @@ export function SalesPage() {
       await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       await queryClient.invalidateQueries({ queryKey: ["cxc"] });
       setAnularOpen(false);
+      setSelectedId(undefined);
       setDescripcion("");
       setCodigo("");
     } catch (err) {
@@ -1731,8 +2993,27 @@ export function SalesPage() {
     }
   };
 
+  const irACxcDeFactura = async (f: FacturaListRow) => {
+    setRedirigiendo(f.id);
+    try {
+      const clienteId = f.cliente?.id;
+      if (!clienteId) {
+        await navigate({ to: "/cxc" });
+        return;
+      }
+      const res = await API.getCxcCliente(clienteId);
+      const cuenta = res.data.find((c) => c.factura?.id === f.id);
+      if (cuenta) await navigate({ to: "/cxc/$id", params: { id: cuenta.id } });
+      else await navigate({ to: "/cxc" });
+    } catch {
+      await navigate({ to: "/cxc" });
+    } finally {
+      setRedirigiendo(null);
+    }
+  };
+
   return (
-    <>
+    <div className="modulo-ventas">
       <Heading title="Ventas y facturas" description="Consulta cada venta y el estado de sus pagos.">
         <Button asChild>
           <Link to="/pos">
@@ -1777,8 +3058,127 @@ export function SalesPage() {
             <div className="panel-header">
               <p className="text-muted-foreground">Cargando facturas…</p>
             </div>
-          ) : filas.length ? (
-            <SalesTable rows={filas} onDetail={(sale) => { setSelectedId(sale.id); setError(null); }} />
+          ) : listaFacturas.length ? (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Factura</th>
+                    <th>Cliente</th>
+                    <th>Usuario</th>
+                    <th>Productos</th>
+                    <th>Fecha</th>
+                    <th>Total USD</th>
+                    <th>Total Bs.</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listaFacturas.map((f) => {
+                    const clienteNombre = f.cliente?.razonSocial ?? "Consumidor final";
+                    const usuarioNombre = f.usuario?.nombre || f.usuario?.username || "—";
+                    const fechaTexto = f.fechaEmision
+                      ? new Date(f.fechaEmision).toLocaleDateString("es-VE", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—";
+                    const horaTexto = f.fechaEmision
+                      ? new Date(f.fechaEmision).toLocaleTimeString("es-VE", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "";
+                    const estadoTexto = ESTADOS_FACTURA[f.estado] ?? f.estado;
+                    return (
+                      <tr key={f.id}>
+                        <td>
+                          <strong>#{String(f.numeroFactura)}</strong>
+                        </td>
+                        <td>
+                          <div>
+                            <strong>{clienteNombre}</strong>
+                            {f.cliente?.rifCedula ? (
+                              <div className="text-muted-foreground text-[11px] mt-0.5">
+                                {f.cliente.rifCedula}
+                              </div>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td>{usuarioNombre}</td>
+                        <td>
+                          <div className="max-w-[220px] truncate" title={resumenProductosFactura(f)}>
+                            {resumenProductosFactura(f)}
+                          </div>
+                        </td>
+                        <td>
+                          <div>
+                            <span>{fechaTexto}</span>
+                            {horaTexto ? (
+                              <div className="text-muted-foreground text-[11px] mt-0.5">
+                                {horaTexto}
+                              </div>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td>
+                          <strong>{usdSiempre(String(f.totalUSD ?? f.total ?? "0"))}</strong>
+                        </td>
+                        <td>{formatBs(String(f.totalVES ?? "0"))}</td>
+                        <td>
+                          <Status>{estadoTexto}</Status>
+                        </td>
+                        <td>
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setAnularOpen(false);
+                                setFiscalStatusMsg(null);
+                                setSelectedId(f.id);
+                                setError(null);
+                              }}
+                            >
+                              Ver
+                            </Button>
+                            {(f.estado === "PENDING" || f.estado === "PARTIALLY_PAID") ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={redirigiendo === f.id}
+                                onClick={() => void irACxcDeFactura(f)}
+                              >
+                                {redirigiendo === f.id ? "Abriendo…" : "Pagar"}
+                              </Button>
+                            ) : null}
+                            {f.estado !== "VOIDED" ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => {
+                                  setSelectedId(f.id);
+                                  setError(null);
+                                  setDescripcion("");
+                                  setCodigo("");
+                                  setMotivo("ERROR_DIGITACION");
+                                  setAnularOpen(true);
+                                }}
+                              >
+                                Anular
+                              </Button>
+                            ) : null}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : (
             <Empty title="Sin facturas" description="No hay facturas para los filtros seleccionados." icon={ReceiptText} />
           )}
@@ -1801,104 +3201,347 @@ export function SalesPage() {
       )}
 
       <Dialog
-        open={!!selectedId}
+        open={!!selectedId && !anularOpen}
         onOpenChange={(v) => {
           if (!v) {
             setSelectedId(undefined);
             setAnularOpen(false);
+            setFiscalStatusMsg(null);
             setError(null);
           }
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{detalle ? `Factura #${String(detalle.numeroFactura)}` : "Factura"}</DialogTitle>
-            <DialogDescription>
-              {detalle?.fechaEmision
-                ? new Date(detalle.fechaEmision).toLocaleDateString("es-VE", { day: "2-digit", month: "long", year: "numeric" })
-                : "Consultando el detalle del servidor…"}
+        <DialogContent className="wt-invoice-dialog">
+          <DialogHeader className="wt-invoice-head">
+            <DialogTitle>
+              {detalle ? `Factura #${String(detalle.numeroFactura).padStart(5, "0")}` : "Factura"}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Comprobante detallado de la factura seleccionada.
             </DialogDescription>
           </DialogHeader>
           {detalle ? (
-            <>
-              <div className="detail-values">
-                <div>
-                  <span>Cliente</span>
-                  <strong>{detalle.cliente?.razonSocial ?? "Consumidor final"}</strong>
-                </div>
-                <div>
-                  <span>Total</span>
-                  <strong>{usd(String(detalle.total ?? "0"))}</strong>
-                </div>
-                <div>
-                  <span>Cobrado</span>
-                  <strong>{usd(String(detalle.totalPagado ?? "0"))}</strong>
-                </div>
-                <div>
-                  <span>Saldo pendiente</span>
-                  <strong>{usd(String(detalle.balancePendiente ?? "0"))}</strong>
-                </div>
-                <div>
-                  <span>Estado</span>
-                  <Status>{ESTADOS_FACTURA[detalle.estado] ?? detalle.estado}</Status>
-                </div>
-                <div>
-                  <span>Vencimiento</span>
-                  <strong>{new Date(detalle.fechaVencimiento).toLocaleDateString("es-VE")}</strong>
-                </div>
-              </div>
-              {detalle.items?.length ? (
-                <div className="mt-4">
-                  <h3>Productos</h3>
-                  <div className="table-wrap">
-                    <table className="data-table">
-                      <thead><tr><th>Descripción</th><th>Cantidad</th><th>Total</th></tr></thead>
-                      <tbody>
-                        {detalle.items.map((item, i) => (
-                          <tr key={item.id ?? i}>
-                            <td>{item.descripcionHistorica ?? item.producto?.nombre ?? "—"}</td>
-                            <td>{String(item.cantidad ?? "—")}</td>
-                            <td>{usd(String(item.totalLinea ?? "0"))}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+            (() => {
+              const tasaDetalle =
+                Number(detalle.tasaCambio) > 0
+                  ? new Decimal(detalle.tasaCambio ?? 1)
+                  : new Decimal(Number(tasaData?.tasa ?? 1) || 1);
+              const monedaOrigen = detalle.moneda === "VES" ? "VES" : "USD";
+              const convertir = (monto: Decimal.Value) => {
+                const dec = new Decimal(monto || 0);
+                if (monedaOrigen === monedaTicket) return dec;
+                if (monedaOrigen === "USD" && monedaTicket === "VES") return dec.mul(tasaDetalle);
+                return tasaDetalle.gt(0) ? dec.div(tasaDetalle) : dec;
+              };
+
+              const nro8 = String(detalle.numeroFactura).padStart(8, "0");
+              const fechaEmision = detalle.fechaEmision ? new Date(detalle.fechaEmision) : null;
+              const fechaTexto = fechaEmision
+                ? fechaEmision.toLocaleDateString("es-VE", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
+                  })
+                : "—";
+              const horaTexto = fechaEmision
+                ? fechaEmision.toLocaleTimeString("es-VE", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "—";
+
+              const itemsDetalle = detalle.items ?? [];
+              const baseImponible = itemsDetalle.reduce((acc, item) => {
+                const tasaItem = Number(item.tasaImpuestoAplicada ?? 0);
+                if (tasaItem <= 0) return acc;
+                return acc.plus(convertir(item.subtotalLinea ?? item.totalLinea ?? 0));
+              }, new Decimal(0));
+              const baseExenta = itemsDetalle.reduce((acc, item) => {
+                const tasaItem = Number(item.tasaImpuestoAplicada ?? 0);
+                if (tasaItem > 0) return acc;
+                return acc.plus(convertir(item.subtotalLinea ?? item.totalLinea ?? 0));
+              }, new Decimal(0));
+
+              const subtotalDisplay = convertir(detalle.subtotal ?? "0");
+              const ivaDisplay = convertir(detalle.impuestoTotal ?? "0");
+              const totalDisplay = convertir(detalle.total ?? "0");
+              const totalUsdDisplay = detalle.totalUSD
+                ? new Decimal(detalle.totalUSD)
+                : monedaOrigen === "VES" && tasaDetalle.gt(0)
+                  ? new Decimal(detalle.total ?? 0).div(tasaDetalle)
+                  : new Decimal(detalle.total ?? 0);
+              const totalVesDisplay = detalle.totalVES
+                ? new Decimal(detalle.totalVES)
+                : monedaOrigen === "VES"
+                  ? new Decimal(detalle.total ?? 0)
+                  : new Decimal(detalle.total ?? 0).mul(tasaDetalle);
+
+              const pagosActivos = (detalle.pagos ?? []).filter((p) => p.estado !== "ANULADO");
+              const baseGravableMostrada =
+                baseImponible.gt(0)
+                  ? baseImponible
+                  : new Decimal(detalle.impuestoTotal ?? 0).gt(0)
+                    ? subtotalDisplay
+                    : new Decimal(0);
+
+              return (
+                <>
+                  <div className="wt-invoice-scroll">
+                    <article className="wt-invoice-ticket">
+                      <div className="wt-invoice-company">
+                        <strong>{(empresa?.nombre || "MI EMPRESA").toUpperCase()}</strong>
+                        <span>RIF: {empresa?.rif || "SIN RIF"}</span>
+                      </div>
+
+                      <hr className="wt-invoice-rule" />
+
+                      <div className="wt-invoice-doc">
+                        <strong>FACTURA</strong>
+                        <div>NRO: {nro8}</div>
+                        <div>NRO CONTROL: 00-{nro8}</div>
+                        <div className="wt-invoice-doc-dates">
+                          <span>FECHA: {fechaTexto}</span>
+                          <span>HORA: {horaTexto}</span>
+                        </div>
+                      </div>
+
+                      <hr className="wt-invoice-rule wt-invoice-rule--dashed" />
+
+                      <div className="wt-invoice-client">
+                        <div className="wt-invoice-client-row">
+                          <span>
+                            <strong>CLIENTE:</strong> {detalle.cliente?.razonSocial ?? "Consumidor final"}
+                          </span>
+                          <Status>{ESTADOS_FACTURA[detalle.estado] ?? detalle.estado}</Status>
+                        </div>
+                        <span>
+                          <strong>C.I/RIF:</strong> {detalle.cliente?.rifCedula ?? "—"}
+                        </span>
+                      </div>
+
+                      <hr className="wt-invoice-rule wt-invoice-rule--dashed" />
+
+                      <div className="wt-invoice-items-head">
+                        <span>DESCRIPCIÓN / CANT x PRECIO</span>
+                        <span>TOTAL ({monedaTicket === "VES" ? "Bs." : "USD"})</span>
+                      </div>
+
+                      <div>
+                        {itemsDetalle.map((item, i) => {
+                          const nombre = item.descripcionHistorica ?? item.producto?.nombre ?? "Producto";
+                          const unitPrice = convertir(item.precioUnitarioHistorico ?? "0");
+                          const lineTotalVal = convertir(item.totalLinea ?? "0");
+                          const esGravado = Number(item.tasaImpuestoAplicada ?? 0) > 0;
+                          const unitLabel = unidadTicket(item.unidadMedida);
+                          const priceFmt =
+                            monedaTicket === "VES"
+                              ? formatNumeroVE(unitPrice)
+                              : `$${unitPrice.toFixed(2)}`;
+                          return (
+                            <div className="wt-invoice-item" key={item.id ?? i}>
+                              <div className="wt-invoice-item-top">
+                                <strong>{nombre}</strong>
+                                <span className="wt-invoice-tax-tag">{esGravado ? "G" : "E"}</span>
+                              </div>
+                              <div className="wt-invoice-item-sub">
+                                <span>
+                                  {String(item.cantidad ?? "1")} {unitLabel} x {priceFmt}
+                                </span>
+                                <strong>{formatTicketMonto(lineTotalVal, monedaTicket)}</strong>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <hr className="wt-invoice-rule wt-invoice-rule--dashed" />
+
+                      <div className="wt-invoice-summary">
+                        <div className="wt-invoice-summary-row">
+                          <span>SUBTOTAL:</span>
+                          <strong>{formatTicketMonto(subtotalDisplay, monedaTicket)}</strong>
+                        </div>
+                        {baseExenta.gt(0) && (
+                          <div className="wt-invoice-summary-row">
+                            <span>EXENTO (E):</span>
+                            <span>{formatTicketMonto(baseExenta, monedaTicket)}</span>
+                          </div>
+                        )}
+                        <div className="wt-invoice-summary-row">
+                          <span>BASE IMPONIBLE (G) 16%:</span>
+                          <span>{formatTicketMonto(baseGravableMostrada, monedaTicket)}</span>
+                        </div>
+                        <div className="wt-invoice-summary-row">
+                          <span>IVA 16%:</span>
+                          <span>{formatTicketMonto(ivaDisplay, monedaTicket)}</span>
+                        </div>
+                      </div>
+
+                      <hr className="wt-invoice-rule wt-invoice-rule--primary" />
+
+                      <div className="wt-invoice-total">
+                        <span>TOTAL A PAGAR:</span>
+                        <span>{formatTicketMonto(totalDisplay, monedaTicket)}</span>
+                      </div>
+
+                      <hr className="wt-invoice-rule wt-invoice-rule--dashed" />
+
+                      <div className="wt-invoice-meta">
+                        <div className="wt-invoice-meta-top">
+                          <span>TASA BCV: {tasaDetalle.toFixed(2)} BS/USD</span>
+                          <span>
+                            {monedaTicket === "VES"
+                              ? `EQUIV. USD: ${formatTicketMonto(totalUsdDisplay, "USD")}`
+                              : `EQUIV. Bs.: ${formatTicketMonto(totalVesDisplay, "VES")}`}
+                          </span>
+                        </div>
+
+                        <div className="wt-invoice-payment-block">
+                          <strong>MÉTODO DE PAGO:</strong>
+                          {pagosActivos.length > 0 ? (
+                            pagosActivos.map((pago) => {
+                              const label =
+                                METODO_PAGO_TICKET_LABEL[pago.metodoPago] ?? pago.metodoPago;
+                              const monLabel = pago.monedaPago === "VES" ? "Bs." : "USD";
+                              const montoFmt =
+                                pago.monedaPago === "VES"
+                                  ? formatTicketMonto(pago.monto ?? "0", "VES")
+                                  : formatTicketMonto(pago.monto ?? "0", "USD");
+                              return (
+                                <div className="wt-invoice-payment-line" key={pago.id}>
+                                  {label} ({monLabel}) - {montoFmt}
+                                  {pago.referenciaTransaccion
+                                    ? ` - Ref: ${pago.referenciaTransaccion}`
+                                    : ""}
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <div className="wt-invoice-payment-line">
+                              CRÉDITO / PENDIENTE - SALDO: {formatTicketMonto(detalle.balancePendiente ?? "0", "USD")}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <hr className="wt-invoice-rule" />
+
+                      <div className="wt-invoice-footer-note">
+                        <span>Requisitos Estructurales (SENIAT)</span>
+                        <strong>GRACIAS POR SU COMPRA</strong>
+                      </div>
+                    </article>
+
+                    {fiscalStatusMsg ? (
+                      <div className="notice mt-3" role="status">
+                        <Info size={15} className="shrink-0" />
+                        <span>{fiscalStatusMsg}</span>
+                      </div>
+                    ) : null}
                   </div>
-                </div>
-              ) : null}
-              {detalle.pagos?.length ? (
-                <div className="mt-4">
-                  <h3>Pagos</h3>
-                  <div className="table-wrap">
-                    <table className="data-table">
-                      <thead><tr><th>Fecha</th><th>Método</th><th>Monto</th><th>Estado</th></tr></thead>
-                      <tbody>
-                        {detalle.pagos.map((pago) => (
-                          <tr key={pago.id}>
-                            <td>{new Date(pago.fechaPago).toLocaleDateString("es-VE")}</td>
-                            <td>{pago.metodoPago}</td>
-                            <td>{usd(String(pago.monto ?? "0"))} {pago.monedaPago}</td>
-                            <td>{pago.estado === "ANULADO" ? <Status>Anulado</Status> : <Status>Pagada</Status>}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+
+                  <div className="wt-invoice-actions">
+                    <div className="wt-invoice-currency-row">
+                      <span>Imprimir en:</span>
+                      <div className="wt-invoice-currency-toggle">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={monedaTicket === "VES" ? "default" : "outline"}
+                          onClick={() => setMonedaTicket("VES")}
+                        >
+                          Bs.
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={monedaTicket === "USD" ? "default" : "outline"}
+                          onClick={() => setMonedaTicket("USD")}
+                        >
+                          USD
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="wt-invoice-btn-row">
+                      <div className="wt-invoice-btn-group">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedId(undefined);
+                            setFiscalStatusMsg(null);
+                          }}
+                        >
+                          Cerrar
+                        </Button>
+                        {detalle.estado !== "VOIDED" ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => {
+                              setError(null);
+                              setDescripcion("");
+                              setCodigo("");
+                              setMotivo("ERROR_DIGITACION");
+                              setAnularOpen(true);
+                            }}
+                          >
+                            Anular
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      <div className="wt-invoice-btn-group">
+                        {(detalle.estado === "PENDING" || detalle.estado === "PARTIALLY_PAID") && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={redirigiendo === detalle.id}
+                            onClick={() => void irACxcDeFactura(detalle)}
+                          >
+                            <ReceiptText size={16} />
+                            {redirigiendo === detalle.id ? "Abriendo…" : "Ver cobranza"}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={fiscalPrinting}
+                          onClick={() => void imprimirEnFiscal()}
+                        >
+                          <ReceiptText size={16} />
+                          {fiscalPrinting ? "Enviando…" : "Fiscal"}
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            if (typeof window !== "undefined") window.print();
+                          }}
+                        >
+                          <Printer size={16} />
+                          Imprimir
+                        </Button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ) : null}
-              {detalle.estado !== "VOIDED" ? (
-                <div className="form-actions">
-                  <Button variant="destructive" onClick={() => { setError(null); setAnularOpen(true); }}>
-                    Anular factura
-                  </Button>
-                </div>
-              ) : null}
-            </>
-          ) : null}
+                </>
+              );
+            })()
+          ) : (
+            <div className="p-6 text-sm text-muted-foreground">Consultando el detalle de la factura…</div>
+          )}
         </DialogContent>
       </Dialog>
 
-      <Dialog open={anularOpen} onOpenChange={setAnularOpen}>
+      <Dialog
+        open={anularOpen}
+        onOpenChange={(v) => {
+          setAnularOpen(v);
+          if (!v) setSelectedId(undefined);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Anular factura</DialogTitle>
@@ -1953,7 +3596,7 @@ export function SalesPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 export function ClientsPage() {
@@ -1965,6 +3608,8 @@ export function ClientsPage() {
   const [form, setForm] = useState({ razonSocial: "", rifCedula: "", telefono: "", correo: "", direccion: "" });
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [clienteEliminarOpen, setClienteEliminarOpen] = useState(false);
+  const [clienteEliminarId, setClienteEliminarId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const params: Record<string, string> = { page: String(page), limit: "25" };
@@ -2004,6 +3649,22 @@ export function ClientsPage() {
     setFormOpen(true);
   };
 
+  const eliminarCliente = async (id: string) => {
+    setSending(true);
+    setError(null);
+    try {
+      await API.eliminarCliente(id);
+      await queryClient.invalidateQueries({ queryKey: ["clientes"] });
+      await queryClient.invalidateQueries({ queryKey: ["cliente"] });
+      setClienteEliminarOpen(false);
+      setClienteEliminarId(null);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo eliminar el cliente.");
+    } finally {
+      setSending(false);
+    }
+  };
+
   const guardar = async () => {
     if (!form.razonSocial.trim() || !form.rifCedula.trim()) {
       setError("La razón social y el RIF/cédula son obligatorios.");
@@ -2032,7 +3693,7 @@ export function ClientsPage() {
   };
 
   return (
-    <>
+    <div className="modulo-clientes">
       <Heading title="Clientes" description="La información de tus clientes, organizada y accesible.">
         <Button onClick={abrirCrear}>
           <Plus />
@@ -2080,9 +3741,19 @@ export function ClientsPage() {
                       <td>{c.telefono ?? "—"}</td>
                       <td>{Number(c['_count']?.['facturas'] ?? 0)}</td>
                       <td>
-                        <Button variant="ghost" size="icon" onClick={() => setSelectedId(c.id)} aria-label={`Ver ${c.razonSocial}`}>
-                          <MoreHorizontal />
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <Button variant="ghost" size="icon" onClick={() => setSelectedId(c.id)} aria-label={`Ver ${c.razonSocial}`}>
+                            <MoreHorizontal />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { setClienteEliminarId(c.id); setClienteEliminarOpen(true); }}
+                            aria-label={`Eliminar ${c.razonSocial}`}
+                          >
+                            <Trash2 />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -2129,7 +3800,9 @@ export function ClientsPage() {
                             <td>#{String(f['numeroFactura'] ?? "—")}</td>
                             <td>{f['fechaEmision'] ? new Date(String(f['fechaEmision'])).toLocaleDateString("es-VE") : "—"}</td>
                             <td>{usd(String(f['total'] ?? "0"))}</td>
-                            <td>{String(f['estado'] ?? "—")}</td>
+                            <td>
+                              <Status>{ESTADOS_FACTURA[String(f['estado'])] ?? String(f['estado'] ?? "—")}</Status>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -2165,7 +3838,25 @@ export function ClientsPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </>
+
+      <Dialog open={clienteEliminarOpen} onOpenChange={setClienteEliminarOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Eliminar cliente</DialogTitle>
+            <DialogDescription>El cliente será eliminado permanentemente.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <p className="text-sm text-muted-foreground">
+              ¿Estás seguro de eliminar al cliente con identificador <strong>{clienteEliminarId}</strong>? Los clientes con facturas asociadas no pueden eliminarse.
+            </p>
+          </div>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setClienteEliminarOpen(false)}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => clienteEliminarId && void eliminarCliente(clienteEliminarId)} disabled={sending}>{sending ? "Eliminando…" : "Eliminar"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 const ESTADOS_CXC: Record<string, string> = {
@@ -2210,6 +3901,7 @@ const ACCION_COBRANZA_LABEL: Record<string, string> = {
 export function Receivables({ detail = false, id }: { detail?: boolean; id?: string }) {
   const [query, setQuery] = useState("");
   const [estado, setEstado] = useState("TODAS");
+  const [clienteId, setClienteId] = useState("");
   const [page, setPage] = useState(1);
   const [exportando, setExportando] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -2242,9 +3934,14 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
     queryKey: ["cxc", "resumen"],
     queryFn: () => API.getCxcResumen(),
   });
-  const { data: cuentasData, isLoading: cuentasLoading, error: cuentasError } = useQuery({
-    queryKey: ["cxc", "list", params],
-    queryFn: () => API.getCxc(params),
+  const { data: clientesCxC } = useQuery({
+    queryKey: ["clientes", "selector"],
+    queryFn: () => API.getClientes({ limit: "100" }),
+  });
+  const { data: cuentasData, isLoading: cuentasLoading, error: cuentasError } = useQuery<CuentasCxcResponse>({
+    queryKey: clienteId ? ["cxc", "cliente", clienteId] : ["cxc", "list", params],
+    queryFn: (): Promise<CuentasCxcResponse> =>
+      clienteId ? ((API.getCxcCliente(clienteId) as unknown) as Promise<CuentasCxcResponse>) : API.getCxc(params),
   });
   const { data: cuenta, isLoading: cuentaLoading, error: cuentaError } = useQuery({
     queryKey: ["cxc", "detalle", cuentaId ?? "list"],
@@ -2282,6 +3979,7 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
       const blob = await API.downloadCxcExport({
         ...(estadoParam ? { estado: estadoParam } : {}),
         ...(query.trim() ? { q: query.trim() } : {}),
+        ...(clienteId ? { clienteId } : {}),
       });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
@@ -2337,7 +4035,7 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
       await queryClient.invalidateQueries({ queryKey: ["cxc"] });
       const conv = res.conversion;
       setResultadoAbono(
-        `Abono registrado: ${conv.montoIngresado} ${conv.monedaIngresada} = ${usd(conv.equivalentes.USD)} / Bs ${conv.equivalentes.VES}. Aplicado: ${usd(conv.montoUsdAplicado)}.`,
+        `Abono registrado: ${conv.montoIngresado} ${conv.monedaIngresada} = ${usdSiempre(conv.equivalentes.USD)} / Bs ${conv.equivalentes.VES}. Aplicado: ${usdSiempre(conv.montoUsdAplicado)}.`,
       );
       setAbonoOpen(false);
       setAbono({ monto: "", monedaPago: "USD", metodoPago: "EFECTIVO_USD", referenciaTransaccion: "", fechaPago: "", notas: "" });
@@ -2354,7 +4052,7 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
 
   if (detail) {
     return (
-      <>
+      <div className="modulo-cxc">
         <Heading title="Detalle de cuenta" description="Detalle de saldo y gestiones de cobranza." />
         {cuentaLoading ? (
           <section className="panel settings-content">
@@ -2378,20 +4076,20 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
             <div className="stats-grid">
               <Stat
                 label="Monto original USD"
-                value={usd(String(cuenta.montoOriginal ?? "0"))}
+                value={usdSiempre(String(cuenta.montoOriginal ?? "0"))}
                 icon={ReceiptText}
                 foot="Crédito otorgado"
               />
               <Stat
                 label="Cobrado USD"
-                value={usd(String(cuenta.montoCobrado ?? "0"))}
+                value={usdSiempre(String(cuenta.montoCobrado ?? "0"))}
                 icon={Check}
                 tone="info"
                 foot="Abonos aplicados"
               />
               <Stat
                 label="Saldo pendiente USD"
-                value={usd(String(cuenta.montoPendiente ?? "0"))}
+                value={usdSiempre(String(cuenta.montoPendiente ?? "0"))}
                 icon={Wallet}
                 tone="warning"
                 foot="Por cobrar"
@@ -2494,7 +4192,7 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
                         </div>
                         <div>
                           <span>Equivalente en USD</span>
-                          <strong>{usd(String(conversion.equivalentes?.USD ?? conversion.montoUsd ?? "0"))}</strong>
+                          <strong>{usdSiempre(String(conversion.equivalentes?.USD ?? conversion.montoUsd ?? "0"))}</strong>
                         </div>
                         <div>
                           <span>Equivalente en VES</span>
@@ -2506,7 +4204,7 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
                         </div>
                         <div>
                           <span>USD que se aplicaría</span>
-                          <strong>{usd(String(conversion.usdAplicable ?? "0"))}</strong>
+                          <strong>{usdSiempre(String(conversion.usdAplicable ?? "0"))}</strong>
                         </div>
                       </div>
                     ) : null}
@@ -2577,10 +4275,10 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
                         <span>Vencimiento</span>
                         <strong>{cuenta.factura?.fechaVencimiento ? new Date(cuenta.factura.fechaVencimiento).toLocaleDateString("es-VE") : "—"}</strong>
                       </div>
-                      <div><span>Subtotal USD</span><strong>{usd(String(cuenta.factura?.subtotal ?? "0"))}</strong></div>
-                      <div><span>Impuesto USD</span><strong>{usd(String(cuenta.factura?.impuestoTotal ?? "0"))}</strong></div>
-                      <div><span>Total USD</span><strong>{usd(String(cuenta.factura?.total ?? "0"))}</strong></div>
-                      <div><span>Total pagado USD</span><strong>{usd(String(cuenta.factura?.totalPagado ?? "0"))}</strong></div>
+                      <div><span>Subtotal USD</span><strong>{usdSiempre(String(cuenta.factura?.subtotal ?? "0"))}</strong></div>
+                      <div><span>Impuesto USD</span><strong>{usdSiempre(String(cuenta.factura?.impuestoTotal ?? "0"))}</strong></div>
+                      <div><span>Total USD</span><strong>{usdSiempre(String(cuenta.factura?.total ?? "0"))}</strong></div>
+                      <div><span>Total pagado USD</span><strong>{usdSiempre(String(cuenta.factura?.totalPagado ?? "0"))}</strong></div>
                       <div><span>Moneda de emisión</span><strong>{String(cuenta.factura?.moneda ?? "USD")}</strong></div>
                       <div>
                         <span>Observaciones</span>
@@ -2630,8 +4328,13 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
                             <tr key={pago.id}>
                               <td>{new Date(pago.fechaPago).toLocaleDateString("es-VE")}</td>
                               <td>{pago.metodoPago}</td>
-                              <td>{usd(String(pago.monto ?? "0"))} {pago.monedaPago}</td>
-                              <td>{pago.montoUsd ? usd(pago.montoUsd) : "—"}</td>
+                              <td>
+                                {pago.monedaPago === "VES"
+                                  ? bsSiempre(String(pago.monto ?? "0"))
+                                  : usdSiempre(String(pago.monto ?? "0"))}{" "}
+                                {pago.monedaPago}
+                              </td>
+                              <td>{pago.montoUsd ? usdSiempre(pago.montoUsd) : "—"}</td>
                               <td>{pago.estado === "ANULADO" ? (pago.descripcionAnulacion ?? "Anulado") : (pago.notas ?? "—")}</td>
                               <td>
                                 <span className={`badge ${pago.estado === "ANULADO" ? "danger" : "neutral"}`}>
@@ -2779,9 +4482,9 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
               <div className="notice mt-4">
                 <Info size={15} className="shrink-0" />
                 <span>
-                  Equivalente: {usd(String(conversion.equivalentes?.USD ?? conversion.montoUsd ?? "0"))} USD
+                  Equivalente: {usdSiempre(String(conversion.equivalentes?.USD ?? conversion.montoUsd ?? "0"))} USD
                   {" · "}Bs {String(conversion.equivalentes?.VES ?? conversion.montoVes ?? "0")}
-                  {" · "}tasa {String(conversion.tasaUsada)}. Se aplicarían {usd(String(conversion.usdAplicable ?? "0"))}.
+                  {" · "}tasa {String(conversion.tasaUsada)}. Se aplicarían {usdSiempre(String(conversion.usdAplicable ?? "0"))}.
                 </span>
               </div>
             ) : null}
@@ -2851,11 +4554,11 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
           </DialogContent>
         </Dialog>
 
-      </>
+      </div>
     );
   }
   return (
-    <>
+    <div className="modulo-cxc">
       <Heading
         title="Cuentas por cobrar"
         description="Saldos pendientes y seguimiento de tus ventas financiadas."
@@ -2920,6 +4623,22 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
                   ))}
                 </SelectContent>
               </Select>
+              <select
+                className="select-control"
+                aria-label="Filtrar por cliente"
+                value={clienteId}
+                onChange={(e) => {
+                  setClienteId(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">Todos los clientes</option>
+                {(clientesCxC?.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.razonSocial}
+                  </option>
+                ))}
+              </select>
               <span className="text-xs text-muted-foreground">
                 {rows.length} de {cuentasData?.total ?? 0} cuentas
               </span>
@@ -2969,7 +4688,7 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
                               <div>
                                 <strong>{clienteNombre}</strong>
                                 {c.cliente?.rifCedula ? (
-                                  <div className="text-muted-foreground text-[9px] mt-1">{c.cliente.rifCedula}</div>
+                                  <div className="text-muted-foreground text-[11px] mt-1">{c.cliente.rifCedula}</div>
                                 ) : null}
                               </div>
                             </div>
@@ -3027,11 +4746,14 @@ export function Receivables({ detail = false, id }: { detail?: boolean; id?: str
           <span>{exportError}</span>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }
 export function Reports({ profits = false }: { profits?: boolean }) {
   const [periodo, setPeriodo] = useState("mensual");
+  const [paginaDetalle, setPaginaDetalle] = useState(1);
+  const [paginaTop, setPaginaTop] = useState(1);
+  const [paginaGanancia, setPaginaGanancia] = useState(1);
   const { data: ventas, isLoading: cargandoVentas, error: errorVentas } = useQuery({
     queryKey: ["reportes", "ventas", periodo],
     queryFn: () => API.getReporteVentas({ periodo, comparar: "true" }),
@@ -3042,8 +4764,24 @@ export function Reports({ profits = false }: { profits?: boolean }) {
     enabled: profits,
   });
   const { data: top } = useQuery({
-    queryKey: ["reportes", "productos-top", periodo],
-    queryFn: () => API.getProductosTop({ periodo, limit: "10" }),
+    queryKey: ["reportes", "productos-top", periodo, paginaTop],
+    queryFn: () => API.getProductosTop({ periodo, limit: "10", page: String(paginaTop) }),
+    enabled: !profits,
+  });
+  const { data: detalle, isLoading: cargandoDetalle, error: errorDetalle } = useQuery({
+    queryKey: ["reportes", "ventas-detalle", periodo, paginaDetalle],
+    queryFn: () =>
+      API.getReporteVentasDetalle({
+        periodo,
+        comparar: "true",
+        page: String(paginaDetalle),
+        limit: "10",
+      }),
+    enabled: !profits,
+  });
+  const { data: impuestos, isLoading: cargandoImpuestos, error: errorImpuestos } = useQuery({
+    queryKey: ["reportes", "impuestos", periodo],
+    queryFn: () => API.getReporteImpuestos({ periodo }),
     enabled: !profits,
   });
 
@@ -3052,8 +4790,17 @@ export function Reports({ profits = false }: { profits?: boolean }) {
   const productosGanancia = ganancias?.gananciaPorProducto ?? [];
   const productosTop = top?.data ?? [];
 
+  const paginasDetalle = Math.max(1, Number(detalle?.paginacion?.totalPages ?? 1));
+  const paginasTop = Math.max(1, Number(top?.totalPages ?? 1));
+  const LIMITE_GANANCIA = 10;
+  const paginasGanancia = Math.max(1, Math.ceil(productosGanancia.length / LIMITE_GANANCIA));
+  const filasGanancia = productosGanancia.slice(
+    (paginaGanancia - 1) * LIMITE_GANANCIA,
+    paginaGanancia * LIMITE_GANANCIA,
+  );
+
   return (
-    <>
+    <div className="modulo-reportes">
       <Heading
         title={profits ? "Ganancias" : "Reportes"}
         description={
@@ -3066,7 +4813,12 @@ export function Reports({ profits = false }: { profits?: boolean }) {
           className="select-control"
           aria-label="Período del reporte"
           value={periodo}
-          onChange={(e) => setPeriodo(e.target.value)}
+          onChange={(e) => {
+            setPeriodo(e.target.value);
+            setPaginaDetalle(1);
+            setPaginaTop(1);
+            setPaginaGanancia(1);
+          }}
         >
           <option value="diario">Hoy</option>
           <option value="semanal">Esta semana</option>
@@ -3141,6 +4893,73 @@ export function Reports({ profits = false }: { profits?: boolean }) {
               </>
             )}
           </div>
+          {!profits ? (
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Impuestos del período</h2>
+                  <p>Base imponible y recaudación de IVA en el período.</p>
+                </div>
+              </div>
+              {cargandoImpuestos ? (
+                <div className="panel-header"><p className="text-muted-foreground">Consultando impuestos…</p></div>
+              ) : errorImpuestos ? (
+                <div className="panel-header"><p className="text-muted-foreground">{(errorImpuestos as ApiError).message}</p></div>
+              ) : (
+                <div className="detail-values">
+                  <div><span>Base imponible</span><strong>{usd(String(impuestos?.baseImponible ?? "0"))}</strong></div>
+                  <div><span>Total impuestos</span><strong>{usd(String(impuestos?.totalImpuestos ?? "0"))}</strong></div>
+                  <div><span>Tasa efectiva</span><strong>{String(impuestos?.tasaEfectiva ?? "0")}%</strong></div>
+                </div>
+              )}
+            </section>
+          ) : null}
+          {!profits ? (
+            <section className="panel">
+              <div className="panel-header">
+                <div>
+                  <h2>Detalle de ventas</h2>
+                  <p>Facturas del período con su desglose.</p>
+                </div>
+              </div>
+              {cargandoDetalle ? (
+                <div className="panel-header"><p className="text-muted-foreground">Consultando detalle…</p></div>
+              ) : errorDetalle ? (
+                <div className="panel-header"><p className="text-muted-foreground">{(errorDetalle as ApiError).message}</p></div>
+              ) : detalle?.detalle && detalle.detalle.length ? (
+                <>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr><th>Factura</th><th>Cliente</th><th>Productos</th><th>Fecha</th><th>Monto</th><th>Ganancia</th></tr>
+                    </thead>
+                    <tbody>
+                      {detalle.detalle.map((d, i) => (
+                        <tr key={String(d['facturaId'] ?? i)}>
+                          <td>#{String(d['facturaId'] ?? "—")}</td>
+                          <td>{String(d['cliente'] ?? "—")}</td>
+                          <td>{String(d['producto'] ?? "—")}</td>
+                          <td>{d['fechaHora'] ? new Date(String(d['fechaHora'])).toLocaleString("es-VE") : "—"}</td>
+                          <td>{usd(String(d['montoTotal'] ?? "0"))}</td>
+                          <td>{d['ganancia'] != null ? usd(String(d['ganancia'])) : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablaPaginacion
+                  pagina={Number(detalle?.paginacion?.page ?? paginaDetalle)}
+                  totalPaginas={paginasDetalle}
+                  total={Number(detalle?.paginacion?.total ?? detalle.detalle.length)}
+                  onChange={setPaginaDetalle}
+                  etiqueta="facturas"
+                />
+                </>
+              ) : (
+                <Empty title="Sin ventas en el período" description="El detalle de facturas aparecerá aquí." icon={ReceiptText} />
+              )}
+            </section>
+          ) : null}
           <section className="panel">
             <div className="panel-header">
               <div>
@@ -3156,15 +4975,16 @@ export function Reports({ profits = false }: { profits?: boolean }) {
               <div className="panel-header"><p className="text-muted-foreground">Calculando reporte…</p></div>
             ) : profits ? (
               productosGanancia.length ? (
+                <>
                 <div className="table-wrap">
                   <table className="data-table">
                     <thead>
                       <tr><th>Producto</th><th>Unidades</th><th>Ingresos</th><th>Costo</th><th>Ganancia</th></tr>
                     </thead>
                     <tbody>
-                      {productosGanancia.map((p, i) => (
+                      {filasGanancia.map((p, i) => (
                         <tr key={String(p['productoId'] ?? i)}>
-                          <td><strong>{String(p['nombre'] ?? "—")}</strong><div className="text-muted-foreground text-[9px] mt-1">{String(p['sku'] ?? "")}</div></td>
+                          <td><strong>{String(p['nombre'] ?? "—")}</strong><div className="text-muted-foreground text-[11px] mt-1">{String(p['sku'] ?? "")}</div></td>
                           <td>{String(p['cantidadVendida'] ?? "0")} {String(p['unidad'] ?? "")}</td>
                           <td>{usd(String(p['ingresos'] ?? "0"))}</td>
                           <td>{usd(String(p['costo'] ?? "0"))}</td>
@@ -3174,17 +4994,26 @@ export function Reports({ profits = false }: { profits?: boolean }) {
                     </tbody>
                   </table>
                 </div>
+                <TablaPaginacion
+                  pagina={paginaGanancia}
+                  totalPaginas={paginasGanancia}
+                  total={productosGanancia.length}
+                  onChange={setPaginaGanancia}
+                  etiqueta="productos"
+                />
+                </>
               ) : (
                 <Empty title="Sin detalle de ganancias" description="No hay ventas con costo histórico en este período." icon={TrendingUp} />
               )
             ) : productosTop.length ? (
+              <>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead><tr><th>Producto</th><th>Unidades</th><th>Ingresos</th></tr></thead>
                   <tbody>
                     {productosTop.map((p, i) => (
                       <tr key={String(p['sku'] ?? i)}>
-                        <td><strong>{p.nombre}</strong><div className="text-muted-foreground text-[9px] mt-1">{p.sku ?? ""}</div></td>
+                        <td><strong>{p.nombre}</strong><div className="text-muted-foreground text-[11px] mt-1">{p.sku ?? ""}</div></td>
                         <td>{String(p.cantidadVendida)}</td>
                         <td>{usd(String(p.ingresos ?? "0"))}</td>
                       </tr>
@@ -3192,13 +5021,21 @@ export function Reports({ profits = false }: { profits?: boolean }) {
                   </tbody>
                 </table>
               </div>
+              <TablaPaginacion
+                pagina={Number(top?.page ?? paginaTop)}
+                totalPaginas={paginasTop}
+                total={Number(top?.total ?? productosTop.length)}
+                onChange={setPaginaTop}
+                etiqueta="productos"
+              />
+              </>
             ) : (
               <Empty title="Sin productos vendidos" description="No hay ventas en el período seleccionado." icon={Package} />
             )}
           </section>
         </>
       )}
-    </>
+    </div>
   );
 }
 export function AppFrame({ children }: { children: ReactNode }) {

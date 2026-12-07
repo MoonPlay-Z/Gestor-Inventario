@@ -68,7 +68,7 @@ async function enviarCorreo({ to, subject, text, replyTo }) {
 /**
  * Notifica al administrador que una empresa reportó un pago.
  */
-async function enviarNotificacionPago({ usuarioId, username, nombreEmpresa, metodoPago, referencia, plan }) {
+async function enviarNotificacionPago({ usuarioId, username, nombreEmpresa, metodoPago, referencia, plan, montoHecho, telefonoEmisor }) {
   const fecha = new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' });
   const mensaje = `
 NUEVO PAGO REPORTADO - GESTOR INVENTARIO POS
@@ -78,6 +78,8 @@ ID Usuario: ${usuarioId}
 Plan: ${plan || 'Mensualidad'}
 Método de Pago: ${metodoPago}
 Referencia: ${referencia}
+Monto hecho: ${montoHecho ?? '—'}
+Teléfono emisor: ${telefonoEmisor || '—'}
 Fecha: ${fecha}
 -------------------------------------------------
 Revisa y resuelve la solicitud en Panel de Administración > Pagos.
@@ -92,8 +94,56 @@ Revisa y resuelve la solicitud en Panel de Administración > Pagos.
   });
 }
 
+const WHATSAPP_NUMERO_SISTEMA = '+584127723148';
+
+function normalizarTelefono(valor) {
+  const digits = String(valor ?? '').replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('58')) return digits;
+  return `58${digits.replace(/^0+/, '')}`;
+}
+
+function construirUrlWhatsApp({
+  solicitudId,
+  telefonoReceptor,
+  telefonoEmisor,
+  referencia,
+  metodoPago,
+  montoHecho,
+  plan,
+  nombreEmpresa,
+  username,
+  tieneComprobante,
+}) {
+  const receptor = normalizarTelefono(WHATSAPP_NUMERO_SISTEMA) || normalizarTelefono(telefonoReceptor);
+  const emisor = normalizarTelefono(telefonoEmisor) || null;
+  const planLabel = plan === 'lifetime' ? 'Lifetime' : 'Mensual';
+  const mensaje = [
+    'NUEVO PAGO REPORTADO - WINDYTECH POS',
+    ...(solicitudId ? [`Solicitud: ${solicitudId}`] : []),
+    `Empresa: ${nombreEmpresa || '—'}${username ? ` (@${username})` : ''}`,
+    `Plan: ${planLabel}`,
+    `Método de pago: ${metodoPago || '—'}`,
+    `Referencia: ${referencia || '—'}`,
+    `Monto hecho: ${montoHecho ?? '—'}`,
+    `Teléfono emisor: ${telefonoEmisor || emisor || '—'}`,
+    `Comprobante adjunto: ${tieneComprobante ? 'Sí' : 'No'}`,
+    `Fecha: ${new Date().toLocaleString('es-VE', { timeZone: 'America/Caracas' })}`,
+  ].join('\n');
+  const url = `https://wa.me/${receptor}?text=${encodeURIComponent(mensaje)}`;
+  return { url, mensaje, receptor, emisor };
+}
+
+async function enviarNotificacionWhatsApp(params) {
+  const { url, mensaje, receptor, emisor } = construirUrlWhatsApp(params);
+  console.log(`\n[WHATSAPP -> ${receptor}]\n${mensaje}\n`);
+  return { enviado: false, canal: 'wa.me', waUrl: url, mensaje, receptor, emisor };
+}
+
 module.exports = {
   METODOS_PAGO_SAAS,
+  WHATSAPP_NUMERO_SISTEMA,
   enviarNotificacionPago,
+  enviarNotificacionWhatsApp,
   enviarCorreo,
 };

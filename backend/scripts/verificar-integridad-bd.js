@@ -54,7 +54,7 @@ async function audit() {
     usernames: await count('SELECT COUNT(*)::int AS count FROM (SELECT username FROM usuarios GROUP BY username HAVING COUNT(*) > 1) x'),
     productTenantSku: await count('SELECT COUNT(*)::int AS count FROM (SELECT "empresaId", sku FROM productos GROUP BY "empresaId", sku HAVING COUNT(*) > 1) x'),
     clientTenantRif: await count('SELECT COUNT(*)::int AS count FROM (SELECT "empresaId", "rifCedula" FROM clientes GROUP BY "empresaId", "rifCedula" HAVING COUNT(*) > 1) x'),
-    invoiceNumbers: await count('SELECT COUNT(*)::int AS count FROM (SELECT "numeroFactura" FROM facturas GROUP BY "numeroFactura" HAVING COUNT(*) > 1) x'),
+    invoiceNumbers: await count('SELECT COUNT(*)::int AS count FROM (SELECT "empresaId", "numeroFactura" FROM facturas GROUP BY "empresaId", "numeroFactura" HAVING COUNT(*) > 1) x'),
   };
 
   result.checks.invalidValues = {

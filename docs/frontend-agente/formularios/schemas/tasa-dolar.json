@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/tasa-dolar.json",
+  "title": "Tasa de cambio",
+  "oneOf": [
+    {
+      "title": "Guardar tasa manual",
+      "type": "object",
+      "required": ["tasaDolar"],
+      "properties": { "tasaDolar": { "type": "number", "minimum": 0, "title": "Bs por USD" } }
+    },
+    {
+      "title": "Cambiar modo",
+      "type": "object",
+      "required": ["modo"],
+      "properties": { "modo": { "type": "string", "enum": ["AUTO", "MANUAL"] } }
+    }
+  ],
+  "x-endpoint": "PUT /api/tasa",
+  "x-roles": ["EMPRESA"],
+  "x-no-cambia-modo-al-guardar-manual": true,
+  "x-marca-fecha-hoy": "tasaDolarActualizadaEn=now ; auto no pisa hasta mañana",
+  "x-actualizar-bcv": "POST /api/tasa/actualizar | POST /api/config/tasa-dolar/actualizar (no cambia modo)",
+  "x-AUTO": "BCV diario 08:00 VE + lazy ; idempotente",
+  "x-ultima-conocida": "BCV falla -> no inventar",
+  "x-invalida-cache": "60s",
+  "x-fecha": "Venezuela UTC-4",
+  "x-no-default-36.5": true
+}

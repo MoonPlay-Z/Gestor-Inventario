@@ -40,6 +40,10 @@ function parsePlanYMes(body = {}, planSolicitud = 'monthly') {
     ? planPedido
     : (planSolicitud === 'lifetime' ? 'lifetime' : 'monthly');
 
+  const dias = body.dias !== undefined && body.dias !== null && body.dias !== ''
+    ? Number(body.dias)
+    : undefined;
+
   if (planType === 'lifetime') {
     return { planType, meses: 1 };
   }
@@ -52,14 +56,14 @@ function parsePlanYMes(body = {}, planSolicitud = 'monthly') {
     throw createBusinessError('La cantidad de meses debe ser un entero entre 1 y 12');
   }
 
-  return { planType, meses };
+  return { planType, meses, dias };
 }
 
 /**
  * Calcula los cambios de suscripción de un usuario. Si aún le queda período,
- * los meses se suman a la fecha existente (renovación anticipada).
+ * los meses y días se suman a la fecha existente (renovación anticipada).
  */
-function construirActivacion(usuario, planType, meses) {
+function construirActivacion(usuario, planType, { meses = 1, dias } = {}) {
   const updateData = { activo: true, planType };
 
   if (planType === 'lifetime') {
@@ -73,7 +77,16 @@ function construirActivacion(usuario, planType, meses) {
   if (usuario.currentPeriodEnd && new Date(usuario.currentPeriodEnd) > baseDate) {
     baseDate = new Date(usuario.currentPeriodEnd);
   }
-  updateData.currentPeriodEnd = new Date(baseDate.setMonth(baseDate.getMonth() + meses)).toISOString();
+
+  // Sumar meses
+  let newDate = new Date(baseDate.setMonth(baseDate.getMonth() + meses));
+
+  // Sumar días si los hay (después de los meses)
+  if (dias && typeof dias === 'number' && !isNaN(dias)) {
+    newDate = new Date(newDate.setDate(newDate.getDate() + dias));
+  }
+
+  updateData.currentPeriodEnd = newDate.toISOString();
   return updateData;
 }
 
@@ -529,8 +542,8 @@ router.put('/:id/activar-manual', async (req, res, next) => {
     });
     if (!usuario) throw createBusinessError('Usuario no encontrado');
 
-    const { planType, meses } = parsePlanYMes(req.body);
-    const updateData = construirActivacion(usuario, planType, meses);
+    const { planType, meses, dias } = parsePlanYMes(req.body);
+    const updateData = construirActivacion(usuario, planType, { meses, dias });
 
     await prisma.$transaction(async (tx) => {
       await tx.usuario.update({ where: { id }, data: updateData });
@@ -614,9 +627,9 @@ router.put('/:id/aprobar', async (req, res, next) => {
       if (!destino) throw createBusinessError('La cuenta principal de la empresa ya no existe');
     }
 
-    const { planType, meses } = parsePlanYMes(req.body, solicitud.plan);
+    const { planType, meses, dias } = parsePlanYMes(req.body, solicitud.plan);
     const notas = limpiarNotas(req.body.notas);
-    const updateData = construirActivacion(destino, planType, meses);
+    const updateData = construirActivacion(destino, planType, { meses, dias });
 
     await prisma.$transaction(async (tx) => {
       await tx.usuario.update({ where: { id: destino.id }, data: updateData });
@@ -702,6 +715,154 @@ router.put('/:id/rechazar', async (req, res, next) => {
     });
 
     res.json({ message: `Solicitud de ${solicitud.usuario?.nombre || solicitud.usuario?.username || 'la empresa'} rechazada.` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/activaciones/:id/activar-desde-whatsapp — Activar empresa desde reporte WhatsApp
+router.put('/:id/activar-desde-whatsapp', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { notas } = req.body;
+
+    const solicitud = await prisma.solicitudActivacion.findUnique({
+      where: { id },
+      include: {
+        usuario: {
+          select: {
+            id: true,
+            username: true,
+            nombre: true,
+            rol: true,
+            empresaRefId: true,
+            currentPeriodEnd: true,
+            subscriptionStatus: true,
+          },
+        },
+        usuarioEmpresas: {
+          select: { id: true, nombre: true, activo: true, subscriptionStatus: true, planType: true },
+        },
+      },
+    });
+
+    if (!solicitud) throw createBusinessError('Solicitud no encontrada');
+    if (solicitud.estado !== 'PENDIENTE') {
+      throw createBusinessError(`Esta solicitud ya fue ${solicitud.estado.toLowerCase()}`);
+    }
+
+    // Determinar el destino (siempre la empresa padre)
+    let destino = solicitud.usuario;
+    if (['CAJA', 'INVENTARIO', 'VISOR'].includes(destino.rol) && destino.empresaRefId) {
+      destino = await prisma.usuario.findUnique({
+        where: { id: destino.empresaRefId },
+        select: {
+          id: true,
+          username: true,
+          nombre: true,
+          rol: true,
+          empresaRefId: true,
+          currentPeriodEnd: true,
+          subscriptionStatus: true,
+        },
+      });
+      if (!destino) throw createBusinessError('La cuenta principal de la empresa ya no existe');
+    }
+
+    // Aplicar la activación (mismo lógica que /activar-manual)
+    const { planType, meses, dias } = parsePlanYMes({ plan: solicitud.plan, meses: solicitud.meses || 1, dias: solicitud.dias }, solicitud.plan);
+    const updateData = construirActivacion(destino, planType, { meses, dias });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.usuario.update({ where: { id: destino.id }, data: updateData });
+      await sincronizarEmpresa(tx, destino.empresaRefId, updateData);
+      await tx.solicitudActivacion.update({
+        where: { id },
+        data: {
+          estado: 'APROBADA',
+          plan: solicitud.plan,
+          whatsapp: solicitud.whatsapp,
+          nombreEmpresa: solicitud.nombreEmpresa,
+          imagenComprobante: solicitud.imagenComprobante,
+          notas,
+          revisadoPor: req.user.id,
+          revisadoEn: new Date(),
+        },
+      });
+    });
+
+    await registrarAuditoria(req, {
+      accion: 'solicitud.activar_desde_whatsapp',
+      entidad: 'SolicitudActivacion',
+      entidadId: id,
+      empresaId: destino.empresaRefId,
+      datosAnteriores: {
+        estado: 'PENDIENTE',
+        plan: solicitud.plan,
+        whatsapp: solicitud.whatsapp,
+        nombreEmpresa: solicitud.nombreEmpresa,
+      },
+      datosNuevos: {
+        estado: 'APROBADA',
+        plan: solicitud.plan,
+        whatsapp: solicitud.whatsapp,
+        nombreEmpresa: solicitud.nombreEmpresa,
+        mensaje: 'Activación desde reporte WhatsApp',
+      },
+    });
+
+    res.json({
+      message: `Empresa ${destino.nombre || destino.username} activada exitosamente desde reporte WhatsApp con plan ${solicitud.plan}.`,
+      plan: solicitud.plan,
+      whatsapp: solicitud.whatsapp,
+      nombreEmpresa: solicitud.nombreEmpresa,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/activaciones/:id/rechazar-desde-whatsapp — Rechazar solicitud WhatsApp
+router.put('/:id/rechazar-desde-whatsapp', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { notas } = req.body;
+
+    const solicitud = await prisma.solicitudActivacion.findUnique({
+      where: { id },
+      include: { usuario: { select: { id: true, username: true, nombre: true, empresaRefId: true } } },
+    });
+
+    if (!solicitud) throw createBusinessError('Solicitud no encontrada');
+    if (solicitud.estado !== 'PENDIENTE') {
+      throw createBusinessError(`Esta solicitud ya fue ${solicitud.estado.toLowerCase()}`);
+    }
+
+    await prisma.solicitudActivacion.update({
+      where: { id },
+      data: {
+        estado: 'RECHAZADA',
+        notas,
+        revisadoPor: req.user.id,
+        revisadoEn: new Date(),
+      },
+    });
+
+    await registrarAuditoria(req, {
+      accion: 'solicitud.rechazar_desde_whatsapp',
+      entidad: 'SolicitudActivacion',
+      entidadId: id,
+      empresaId: solicitud.usuario?.empresaRefId || null,
+      datosAnteriores: {
+        estado: 'PENDIENTE',
+        plan: solicitud.plan,
+        whatsapp: solicitud.whatsapp,
+        nombreEmpresa: solicitud.nombreEmpresa,
+      },
+      datosNuevos: { estado: 'RECHAZADA', notas },
+    });
+
+    res.json({ message: `Solicitud WhatsApp de ${solicitud.usuario?.nombre || solicitud.usuario?.username || 'la empresa'} rechazada.` });
   } catch (err) {
     next(err);
   }
@@ -826,6 +987,29 @@ router.post('/archivados/purgar', async (req, res, next) => {
     res.json({
       message: `Purga ejecutada: ${resultado.empresas.length} empresa(s) y ${resultado.usuarios.length} usuario(s) eliminados definitivamente.`,
       ...resultado,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** GET /api/activaciones/comprobantes/:archivo — Servir imagen de comprobante (solo SUPER_ADMIN) */
+router.get('/comprobantes/:archivo', async (req, res, next) => {
+  try {
+    const { archivo } = req.params;
+    const ruta = require('../utils/comprobantes').rutaComprobante(archivo);
+    if (!ruta) {
+      throw createBusinessError('Archivo de comprobante no encontrado o nombre inválido');
+    }
+    const fs = require('fs');
+    const exists = await fs.promises.access(ruta).then(() => true).catch(() => false);
+    if (!exists) {
+      throw createBusinessError('El archivo de comprobante no existe en el servidor');
+    }
+    res.sendFile(ruta, { root: __dirname + '/../../' }, (err) => {
+      if (err) {
+        console.error('Error sirviendo comprobante:', err.message);
+      }
     });
   } catch (err) {
     next(err);

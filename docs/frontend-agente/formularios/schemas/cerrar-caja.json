@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/cerrar-caja.json",
+  "title": "Cerrar turno de caja / arqueo",
+  "type": "object",
+  "properties": {
+    "montoFinal": { "type": ["number", "null"], "minimum": 0, "title": "Monto final" },
+    "observaciones": { "type": ["string", "null"] },
+    "usuarioId": { "type": ["string", "null"], "title": "Cajero (solo EMPRESA)" },
+    "arqueoDetalle": { "$ref": "arqueo-detalle.json", "x-stringify": true }
+  },
+  "x-endpoint": "POST /api/caja/close",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-caja": "CAJA -> propia ; EMPRESA -> propia o usuarioId ; no cerrar ajena",
+  "x-preview": "GET /api/caja/preview",
+  "x-desglose": "ingresosEfectivo/ingresosBanco USD + ingresosEfectivoVES/ingresosBancoVES Bs ; no inventar",
+  "x-confirmacion": "confirmación de cierre",
+  "x-dinero": "decimal.js"
+}

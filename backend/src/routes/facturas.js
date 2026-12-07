@@ -221,6 +221,37 @@ router.get('/', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// GET /api/facturas/por-request/:requestId — Consulta de un intento de venta.
+// Permite al POS resolver el estado "desconocido" (timeout, red caída o 401 a
+// mitad del envío) SIN reenviar el POST: si el servidor ya emitió la factura
+// con esa clave, devuelve la misma factura en lugar de crear una segunda.
+// Debe ir ANTES de /:id para que Express no la captura como un id.
+router.get('/por-request/:requestId', async (req, res, next) => {
+  try {
+    const requestId = String(req.params.requestId || '').trim();
+    if (!requestId || requestId.length > 120) {
+      return res.status(422).json({ error: 'Error de validación', message: 'requestId inválido' });
+    }
+    const empresaId = req.user?.empresaId || req.user?.id;
+    const factura = await prisma.factura.findFirst({
+      where: { requestId, ...facturaTenantFilter(empresaId) },
+      include: {
+        cliente: { select: { razonSocial: true } },
+        pagos: { select: { metodoPago: true, monedaPago: true, monto: true, referenciaTransaccion: true, fechaPago: true } },
+        items: true,
+      },
+    });
+    if (!factura) {
+      return res.status(404).json({
+        error: 'No encontrado',
+        code: 'INTENTO_NO_EMITIDO',
+        message: 'El intento de venta todavía no fue emitido; es seguro reenviarlo con la misma clave.',
+      });
+    }
+    res.json({ ...factura, idempotent: true });
+  } catch (err) { next(err); }
+});
+
 // GET /api/facturas/:id
 router.get('/:id', async (req, res, next) => {
   try {
@@ -470,23 +501,25 @@ router.post('/', async (req, res, next) => {
     const cantidadesAcumuladas = new Map();
     for (const item of items) {
       const producto = productoMap[item.productoId];
-      const cantidadSolicitada = parseFloat(item.cantidad);
+      const cantidadSolicitada = new Decimal(String(item.cantidad ?? 0));
       const unidadPeso = item.unidadPeso || 'kg';
-      let cantidadEnKg = cantidadSolicitada;
-      if (producto.esVentaPorPeso && unidadPeso === 'g') {
-        cantidadEnKg = cantidadSolicitada / 1000;
-      }
-      const prev = cantidadesAcumuladas.get(item.productoId) || 0;
-      cantidadesAcumuladas.set(item.productoId, prev + cantidadEnKg);
+      const cantidadEnUnidadBase = producto.esVentaPorPeso && unidadPeso === 'g'
+        ? cantidadSolicitada.div(1000)
+        : cantidadSolicitada;
+      const prev = cantidadesAcumuladas.get(item.productoId) || new Decimal(0);
+      cantidadesAcumuladas.set(item.productoId, prev.plus(cantidadEnUnidadBase));
     }
 
-    // Validar stock contra la cantidad acumulada por producto
+    // Validar stock contra la cantidad acumulada por producto. Es sólo una
+    // comprobación temprana para dar un mensaje claro: la autoridad es el
+    // UPDATE condicional dentro de la transacción (evita la carrera entre cajas).
     for (const [productoId, cantidadSolicitada] of cantidadesAcumuladas) {
       const producto = productoMap[productoId];
-      const stockActual = parseFloat(producto.stockActual);
-      if (stockActual < cantidadSolicitada) {
+      const stockActual = new Decimal(producto.stockActual.toString());
+      if (stockActual.lt(cantidadSolicitada)) {
         throw createBusinessError(
-          `Stock insuficiente para "${producto.nombre}": disponible ${stockActual} kg, solicitado ${cantidadSolicitada} kg`
+          `Stock insuficiente para "${producto.nombre}": disponible ${stockActual.toFixed(4)}, solicitado ${cantidadSolicitada.toFixed(4)}`,
+          { code: 'STOCK_INSUFICIENTE', status: 409 }
         );
       }
     }
@@ -523,9 +556,9 @@ router.post('/', async (req, res, next) => {
         productoId:              producto.id,
         descripcionHistorica:    producto.nombre,
         // Siempre se registra en la unidad base: kg para venta por peso
-        cantidad:                producto.esVentaPorPeso
-          ? (unidadPeso === 'g' ? new Decimal(item.cantidad).div(1000).toNumber() : new Decimal(item.cantidad).toNumber())
-          : parseFloat(item.cantidad),
+        cantidad:                (producto.esVentaPorPeso && unidadPeso === 'g'
+          ? new Decimal(item.cantidad).div(1000)
+          : new Decimal(item.cantidad)).toFixed(4),
         unidadMedida:            producto.esVentaPorPeso ? 'KILOGRAMO' : producto.unidadMedida,
         precioUnitarioHistorico: precio.toFixed(2),
         costoUnitarioHistoricoUSD: producto.costoCompra.toString(),
@@ -534,9 +567,11 @@ router.post('/', async (req, res, next) => {
         impuestoLinea:           impuestoLinea.toFixed(2),
         totalLinea:              totalLinea.toFixed(2),
         _productoId:             producto.id,
-        _cantidad:               producto.esVentaPorPeso
-          ? (unidadPeso === 'g' ? parseFloat(item.cantidad) / 1000 : parseFloat(item.cantidad))
-          : parseFloat(item.cantidad),
+        // Decimal (no float): el stock en kg admite fracciones y parseFloat
+        // perdía precisión al acumular/decrementar.
+        _cantidad:               producto.esVentaPorPeso && unidadPeso === 'g'
+          ? new Decimal(item.cantidad).div(1000)
+          : new Decimal(item.cantidad),
       };
     });
 
@@ -561,7 +596,7 @@ router.post('/', async (req, res, next) => {
     try {
       factura = await prisma.$transaction(
         async (tx) => {
-      const numeroFactura = await obtenerSiguienteNumeroFactura(tx);
+      const numeroFactura = await obtenerSiguienteNumeroFactura(tx, empresaRefId);
 
       // 1. Crear factura con ítems
       const estadoInicial = esPagoContado ? 'PAID' : 'PENDING';
@@ -696,18 +731,24 @@ router.post('/', async (req, res, next) => {
         nuevaFactura.pagos = [pagoCreado];
       }
 
-      // 3. Decrementar stock de cada producto (con verificación atómica dentro de la transacción)
-      for (const item of itemsCalculados) {
+      // 3. Decrementar stock de cada producto (con verificación atómica dentro de la transacción).
+      //    Orden fijo por ID: dos cajas facturando los mismos productos a la vez
+      //    toman los bloqueos en el mismo orden y no se provocan deadlocks.
+      const itemsParaStock = [...itemsCalculados].sort((a, b) =>
+        String(a._productoId).localeCompare(String(b._productoId))
+      );
+      for (const item of itemsParaStock) {
+        const cantidadBase = item._cantidad.toString();
         const updated = await tx.producto.updateMany({
           where: {
             id: item._productoId,
             empresaId,
-            stockActual: { gte: Number(item._cantidad) }, // Solo decrementa si hay stock suficiente
+            stockActual: { gte: cantidadBase }, // Autoridad: sólo decrementa si hay stock suficiente
           },
-          data:  { stockActual: { decrement: Number(item._cantidad) } },
+          data:  { stockActual: { decrement: cantidadBase } },
         });
         if (updated.count === 0) {
-          // Verificar si el producto existe o si no hay stock
+          // Verificar si el producto existe o si otra caja agotó el stock
           const producto = await tx.producto.findFirst({
             where: { id: item._productoId, empresaId },
             select: { nombre: true, stockActual: true },
@@ -715,8 +756,10 @@ router.post('/', async (req, res, next) => {
           if (!producto) {
             throw createBusinessError('No se pudo actualizar el stock del producto porque no pertenece a tu empresa');
           }
+          // 409: el cliente NO debe reintentar; debe refrescar el carrito.
           throw createBusinessError(
-            `Stock insuficiente para "${producto.nombre}": disponible ${producto.stockActual}, solicitado ${item._cantidad}`
+            `Stock insuficiente para "${producto.nombre}": disponible ${producto.stockActual}, solicitado ${item._cantidad.toFixed(4)}. Otra venta pudo haber consumido el stock; actualiza el carrito.`,
+            { code: 'STOCK_INSUFICIENTE', status: 409 }
           );
         }
       }

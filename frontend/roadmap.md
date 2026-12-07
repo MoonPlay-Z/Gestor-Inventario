@@ -1,0 +1,11 @@
+# GestorPOS — Frontend
+- [x] Sistema visual y navegación adaptable.
+- [x] Vistas de dashboard, ventas, POS, inventario, clientes y CxC con datos de ejemplo; caja y cotizaciones con estados de conexión pendiente.
+- [x] Vistas iniciales de reportes, ganancias, tasa, configuración, usuarios, fiscal, respaldos, administración, bitácora y suscripción.
+- [x] Pantallas de acceso, registro y disponibilidad de descarga; estados de demostración explícitos.
+- [x] Verificación de navegación, móvil y cálculos monetarios.
+- [ ] Conectar operaciones reales y permisos: bloqueado por código del servidor, módulos y schemas no adjuntos.
+- [ ] Capacidades nativas Android: bloqueado por proyecto nativo no adjunto.
+- [x] Servidor compartido: GET /api/health responde 200. Esto no confirma contratos, acceso ni permisos de los módulos.
+- [ ] Completar formularios y acciones de todos los módulos: bloqueado por schemas y contratos no adjuntos; las vistas iniciales no equivalen a módulos funcionales completos.
+- [ ] Contenido legal y blog: bloqueado por contenido no suministrado.

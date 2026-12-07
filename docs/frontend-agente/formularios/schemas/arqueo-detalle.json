@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/arqueo-detalle.json",
+  "title": "Arqueo detalle (JSON serializado en arqueoDetalle)",
+  "type": "object",
+  "description": "Se persiste como string JSON. Sin datos inventados; cierres viejos sin arqueo -> NULL.",
+  "properties": {
+    "fondoInicial": {
+      "type": "object",
+      "properties": { "USD": { "type": "number" }, "VES": { "type": "number" } }
+    }
+  },
+  "additionalProperties": true,
+  "x-backend-verificar": "forma exacta acumulada por GET /api/caja/preview ; se acepta objeto o string",
+  "x-no-inventar": true
+}

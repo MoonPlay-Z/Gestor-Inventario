@@ -163,11 +163,21 @@ async function eliminarEmpresaEnCascada(tx, { empresaUsuarioId = null, empresaRe
   await ejecutar('cotizaciones', tx.cotizacion.deleteMany({ where: alcances.cotizacion }));
   await ejecutar('facturas', tx.factura.deleteMany({ where: alcances.factura }));
   await ejecutar('cierresCaja', tx.cierreCaja.deleteMany({ where: alcances.cierreCaja }));
+  await ejecutar('productosProveedores', tx.productoProveedor.deleteMany({
+    where: {
+      OR: [
+        { empresaId: { in: userIds } },
+        { producto: { empresaId: { in: userIds } } },
+        { proveedor: { empresaId: { in: userIds } } },
+      ],
+    },
+  }));
   await ejecutar('productos', tx.producto.deleteMany({ where: { empresaId: { in: userIds } } }));
   await ejecutar('clientes', tx.cliente.deleteMany({ where: { empresaId: { in: userIds } } }));
   await ejecutar('solicitudesActivacion', tx.solicitudActivacion.deleteMany({ where: { usuarioId: { in: userIds } } }));
 
   if (empresaRefId) {
+    await ejecutar('correlativos', tx.correlativo.deleteMany({ where: { nombre: `FACTURA:${empresaRefId}` } }));
     await ejecutar('roles', tx.rol.deleteMany({ where: { empresaId: empresaRefId } }));
   }
 

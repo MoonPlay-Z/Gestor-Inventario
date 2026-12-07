@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/pago.json",
+  "title": "Registrar pago / abono",
+  "type": "object",
+  "required": ["facturaId", "monto", "metodoPago"],
+  "properties": {
+    "facturaId": { "type": "string", "minLength": 1, "x-factura": "no VOIDED ; no PAID ; misma empresa" },
+    "monto": { "type": "number", "exclusiveMinimum": 0, "title": "Monto", "x-no-sobrepago": "monto(base) <= pendiente + 0.005 USD" },
+    "metodoPago": {
+      "type": "string",
+      "enum": ["TARJETA_DEBITO","TARJETA_CREDITO","EFECTIVO_VES","TRANSFERENCIA","PAGO_MOVIL","BIOPAGO","BINANCE","EFECTIVO_USD","CASHEA","CASH","BANK_TRANSFER","CREDIT_CARD","MOBILE_PAYMENT"],
+      "x-no": "FINANCIAMIENTO"
+    },
+    "monedaPago": { "type": "string", "enum": ["USD", "EUR", "VES"], "default": "USD" },
+    "referenciaTransaccion": { "type": ["string", "null"], "x-requerido-si": "requiereReferencia(metodoPago)" },
+    "fechaPago": { "type": ["string", "null"], "format": "date-time", "x-tasaBCV": "tasa BCV de esta fecha" },
+    "notas": { "type": ["string", "null"] }
+  },
+  "x-endpoint": "POST /api/pagos",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-moneda": "monto en monedaPago ; normalizar a moneda factura/base con tasaAPI ; NO factura.tasaCambio si no VES",
+  "x-tolerancia": "0.005 USD ; cap a pendiente",
+  "x-recalcula": "Pago + Factura + CxC atómico ; lockFactura->lockCuenta",
+  "x-no-delete": "DELETE /api/pagos/:id -> 405",
+  "x-dinero": "decimal.js"
+}

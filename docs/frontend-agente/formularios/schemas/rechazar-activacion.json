@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/rechazar-activacion.json",
+  "title": "Rechazar solicitud de activación",
+  "type": "object",
+  "required": ["razon"],
+  "properties": {
+    "razon": { "type": "string", "minLength": 1, "title": "Razón (obligatoria)" },
+    "notas": { "type": ["string", "null"] }
+  },
+  "x-endpoint": "PUT /api/activaciones/:id/rechazar",
+  "x-roles": ["SUPER_ADMIN"],
+  "x-backend-verificar": "nombre exacto ('razon' vs 'motivo')",
+  "x-razon-obligatoria": true
+}

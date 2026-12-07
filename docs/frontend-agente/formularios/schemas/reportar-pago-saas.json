@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/reportar-pago-saas.json",
+  "title": "Reportar pago de suscripción SaaS",
+  "type": "object",
+  "required": ["plan", "metodoPago", "referencia"],
+  "properties": {
+    "plan": { "type": "string", "title": "Plan" },
+    "metodoPago": { "type": "string", "title": "Método de pago (de GET /api/auth/metodos-pago)" },
+    "referencia": { "type": "string", "minLength": 1, "title": "Referencia de pago" }
+  },
+  "x-endpoint": "POST /api/auth/reportar-pago",
+  "x-metodos": "GET /api/auth/metodos-pago",
+  "x-crea": "SolicitudActivacion PENDIENTE (contra EMPRESA padre)",
+  "x-pagina": "/pagos-saas",
+  "x-backend-verificar": "campos exactos"
+}

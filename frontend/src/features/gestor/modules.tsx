@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -24,6 +24,9 @@ import {
   Eye,
   LockKeyhole,
   Package,
+  Play,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,15 +38,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { usd } from "./money";
-import { Heading, Empty, ConnectionNotice, UnavailableDialog, Stat, Status, Brand } from "./ui";
+import { Heading, Empty, ConnectionNotice, UnavailableDialog, Stat, Status } from "./ui";
 import { ROLES, useRole } from "./roles";
 import {
   API,
@@ -54,8 +49,28 @@ import {
   type PagoRow,
   type Producto,
   type Usuario,
+  type ValidacionRespaldo,
+  type PaqueteMigracion,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { updateEmpresa } from "@/lib/auth-store";
+import {
+  descargarTexto,
+  fechaLegible,
+  formatearTamano,
+  leerTexto,
+  nombreRespaldo,
+  parsearRespaldo,
+  type RespaldoJSON,
+} from "@/lib/respaldo";
+import {
+  borrarRespaldoLocal,
+  guardarRespaldoLocal,
+  listarRespaldosLocales,
+  type EntradaRespaldo,
+} from "@/lib/local/respaldos";
+import { setMonedaActual, usd, usdSiempre } from "./money";
+import { useMonedaExhibicion, useTasaExhibida } from "./useMoneda";
 
 function Field({
   label,
@@ -123,7 +138,7 @@ export function SettingsPage() {
 
   const empresaId = empresa?.id;
 
-  const guardar = async () => {
+  const guardar = async (monedaExhibicion?: string) => {
     if (!empresaId) {
       setError("No se pudo identificar la empresa de la sesión.");
       return;
@@ -137,10 +152,13 @@ export function SettingsPage() {
         telefono: form.telefono,
         email: form.email,
         direccion: form.direccion,
-        monedaExhibicion: form.monedaExhibicion,
+        monedaExhibicion: monedaExhibicion ?? form.monedaExhibicion,
       });
-      await queryClient.invalidateQueries({ queryKey: ["config"] });
-      await queryClient.invalidateQueries({ queryKey: ["empresa"] });
+      // El cambio de moneda afecta montos en toda la app: invalida el caché de
+      // react-query para que dashboard, caja, reportes, POS y CxC recalculen con
+      // la nueva exhibición (el backend invalida sus propios cachés de tasa y
+      // ventas al persistir).
+      await queryClient.invalidateQueries();
     } catch (err) {
       setError((err as ApiError).message || "No se pudo guardar la configuración.");
     } finally {
@@ -185,16 +203,29 @@ export function SettingsPage() {
                 <div className="detail-grid">
                   <Field label="Moneda base" id="moneda-base" value={config?.moneda?.monedaBase ?? "USD"} disabled />
                   <div className="form-field">
-                    <label htmlFor="moneda-exhibicion">Moneda de exhibición</label>
-                    <select
-                      id="moneda-exhibicion"
-                      className="select-control"
-                      value={form.monedaExhibicion}
-                      onChange={(e) => setForm({ ...form, monedaExhibicion: e.target.value })}
-                    >
-                      <option value="USD">USD</option>
-                      <option value="VES">VES</option>
-                    </select>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <label htmlFor="moneda-exhibicion-switch">Moneda de exhibición</label>
+                        <p className="text-sm text-muted-foreground">
+                          {form.monedaExhibicion === "VES" ? "BS · Bolívares" : "USD · Dólar"} — la moneda
+                          principal con la que se exhiben y facturan los montos. Al activar el switch todo el
+                          sistema pasa a moneda BS; al desactivarlo vuelve a USD.
+                        </p>
+                      </div>
+                      <Switch
+                        id="moneda-exhibicion-switch"
+                        checked={form.monedaExhibicion === "VES"}
+                        onCheckedChange={(checked) => {
+                          const monedaExhibicion = checked ? "VES" : "USD";
+                          setForm((f) => ({ ...f, monedaExhibicion }));
+                          // Al pasar el switch: moneda exhibida BS (VES) o USD. Se
+                          // propaga a todo el formateo de la app y a la sesión.
+                          setMonedaActual(monedaExhibicion);
+                          updateEmpresa({ monedaExhibicion });
+                          void guardar(monedaExhibicion);
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
                 <div className="mt-6">
@@ -233,6 +264,8 @@ export function RatePage() {
   const [modo, setModo] = useState("AUTO");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [fechaHistorico, setFechaHistorico] = useState("");
   const queryClient = useQueryClient();
 
   const { data: tasa, isLoading, error: tasaError } = useQuery({
@@ -242,6 +275,11 @@ export function RatePage() {
   const { data: bcv } = useQuery({
     queryKey: ["tasa", "bcv"],
     queryFn: () => API.getTasaBcv(),
+  });
+  const { data: tasaHistorico, isLoading: cargandoHistorico, error: errorHistorico } = useQuery({
+    queryKey: ["tasa", "historico", fechaHistorico],
+    queryFn: () => API.getTasaHistorico(fechaHistorico),
+    enabled: Boolean(fechaHistorico),
   });
 
   useEffect(() => {
@@ -282,6 +320,23 @@ export function RatePage() {
       await queryClient.invalidateQueries({ queryKey: ["empresa"] });
     } catch (err) {
       setError((err as ApiError).message || "No se pudo guardar la tasa.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const consultarHistorico = async () => {
+    if (!fechaHistorico) {
+      setError("Selecciona una fecha (YYYY-MM-DD) para consultar la tasa histórica.");
+      return;
+    }
+    setGuardando(true);
+    setError(null);
+    try {
+      const res = await API.getTasaHistorico(fechaHistorico);
+      setFeedback(`Tasa del BCV para ${res.fecha}: ${res.tasa} VES/USD`);
+    } catch (err) {
+      setFeedback((err as ApiError).message || "No se pudo consultar la tasa histórica.");
     } finally {
       setGuardando(false);
     }
@@ -354,10 +409,47 @@ export function RatePage() {
           </div>
         </section>
       )}
+      <section className="panel settings-content">
+          <h3>Tasa histórica del BCV</h3>
+          <div className="detail-grid mt-7">
+            <Field
+              label="Fecha (YYYY-MM-DD)"
+              id="tasa-historico-fecha"
+              type="date"
+              value={fechaHistorico}
+              onChange={setFechaHistorico}
+            />
+          </div>
+          <div className="form-actions">
+            <Button onClick={() => void consultarHistorico()} disabled={guardando || soloLectura}>
+              {guardando ? "Consultando…" : "Consultar tasa"}
+            </Button>
+          </div>
+          {errorHistorico ? (
+            <div className="notice mt-4" role="alert">
+              <Info size={15} className="shrink-0" />
+              <span>{(errorHistorico as ApiError).message}</span>
+            </div>
+          ) : null}
+          {feedback ? (
+            <div className="notice mt-4" role="status">
+              <Info size={15} className="shrink-0" />
+              <span>{feedback}</span>
+            </div>
+          ) : null}
+          {tasaHistorico ? (
+            <div className="detail-values mt-7">
+              <div><span>Fecha consultada</span><strong>{tasaHistorico.fecha}</strong></div>
+              <div><span>Tasa BCV</span><strong>{String(tasaHistorico.tasa)} VES/USD</strong></div>
+            </div>
+          ) : null}
+        </section>
     </>
   );
 }
 export function CashPage() {
+  const monedaExhibicion = useMonedaExhibicion();
+  const tasaExhibida = useTasaExhibida();
   const [tab, setTab] = useState("Mi caja");
   const [abrirOpen, setAbrirOpen] = useState(false);
   const [cerrarOpen, setCerrarOpen] = useState(false);
@@ -377,13 +469,14 @@ export function CashPage() {
     queryKey: ["caja", "historial"],
     queryFn: () => API.getCajaHistorial({ page: "1", limit: "10" }),
   });
+  const abierta = (status?.status ?? status?.estado) === "OPEN";
+
   const { data: preview } = useQuery({
     queryKey: ["caja", "preview"],
     queryFn: () => API.getCajaPreview(),
-    enabled: tab === "Movimientos" && status?.status === "OPEN",
+    enabled: tab === "Movimientos" && abierta,
   });
 
-  const abierta = status?.status === "OPEN";
   const cierres = historial?.data ?? [];
 
   const refrescar = async () => {
@@ -397,15 +490,20 @@ export function CashPage() {
     setError(null);
     try {
       await API.abrirCaja({
-        montoInicialUSD,
-        montoInicialVES,
+        montoInicialUSD: montoInicialUSD.trim() || "0",
+        montoInicialVES: montoInicialVES.trim() || "0",
         ...(observaciones.trim() ? { observaciones: observaciones.trim() } : {}),
       });
       await refrescar();
       setAbrirOpen(false);
       setObservaciones("");
     } catch (err) {
-      setError((err as ApiError).message || "No se pudo abrir la caja.");
+      const apiErr = err as ApiError;
+      if (apiErr.code === "CAJA_YA_ABIERTA") {
+        await refrescar();
+        setAbrirOpen(false);
+      }
+      setError(apiErr.message || "No se pudo abrir la caja.");
     } finally {
       setSending(false);
     }
@@ -509,11 +607,11 @@ export function CashPage() {
                       <span>Fecha de apertura</span>
                       <strong>{status?.fechaApertura ? new Date(status.fechaApertura).toLocaleString("es-VE") : "—"}</strong>
                     </div>
-                    <div><span>Monto inicial USD</span><strong>{usd(String(status?.montoInicialUSD ?? status?.montoInicial ?? "0"))}</strong></div>
+                    <div><span>Monto inicial USD</span><strong>{usdSiempre(String(status?.montoInicialUSD ?? status?.montoInicial ?? "0"))}</strong></div>
                     <div><span>Monto inicial VES</span><strong>Bs {status?.montoInicialVES ?? "0.00"}</strong></div>
-                    <div><span>Efectivo USD</span><strong>{usd(String(status?.ingresosEfectivo ?? "0"))}</strong></div>
+                    <div><span>Efectivo USD</span><strong>{usdSiempre(String(status?.ingresosEfectivo ?? "0"))}</strong></div>
                     <div><span>Efectivo VES</span><strong>Bs {status?.ingresosEfectivoVES ?? "0.00"}</strong></div>
-                    <div><span>Banco USD</span><strong>{usd(String(status?.ingresosBanco ?? "0"))}</strong></div>
+                    <div><span>Banco USD</span><strong>{usdSiempre(String(status?.ingresosBanco ?? "0"))}</strong></div>
                     <div><span>Banco VES</span><strong>Bs {status?.ingresosBancoVES ?? "0.00"}</strong></div>
                   </div>
                   <div className="form-actions">
@@ -599,6 +697,12 @@ export function CashPage() {
               <Input id="caja-abrir-obs" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
             </div>
           </div>
+          {error ? (
+            <div className="notice" role="alert">
+              <Info size={15} className="shrink-0" />
+              <span>{error}</span>
+            </div>
+          ) : null}
           <div className="form-actions">
             <Button variant="outline" onClick={() => setAbrirOpen(false)}>Cancelar</Button>
             <Button onClick={() => void abrir()} disabled={sending}>{sending ? "Abriendo…" : "Abrir caja"}</Button>
@@ -622,6 +726,12 @@ export function CashPage() {
               <Input id="caja-cerrar-obs" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
             </div>
           </div>
+          {error ? (
+            <div className="notice" role="alert">
+              <Info size={15} className="shrink-0" />
+              <span>{error}</span>
+            </div>
+          ) : null}
           <div className="form-actions">
             <Button variant="outline" onClick={() => setCerrarOpen(false)}>Cancelar</Button>
             <Button variant="destructive" onClick={() => void cerrar()} disabled={sending}>{sending ? "Cerrando…" : "Cerrar caja"}</Button>
@@ -640,6 +750,8 @@ export function UsersPage() {
   const [form, setForm] = useState({ username: "", password: "", nombre: "", rol: "CAJA", activo: true });
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [desactivarOpen, setDesactivarOpen] = useState(false);
+  const [usuarioTarget, setUsuarioTarget] = useState<Usuario>();
   const queryClient = useQueryClient();
 
   const params: Record<string, string> = { page: String(page), limit: "25" };
@@ -666,6 +778,21 @@ export function UsersPage() {
     setForm({ username: u.username, password: "", nombre: u.nombre, rol: u.rol, activo: u.activo });
     setError(null);
     setFormOpen(true);
+  };
+
+  const desactivar = async (u: Usuario) => {
+    setSending(true);
+    setError(null);
+    try {
+      await API.eliminarUsuario(u.id);
+      await queryClient.invalidateQueries({ queryKey: ["usuarios"] });
+      setDesactivarOpen(false);
+      setUsuarioTarget(undefined);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo desactivar el usuario.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const guardar = async () => {
@@ -752,6 +879,11 @@ export function UsersPage() {
                       <td>
                         <Button variant="ghost" size="sm" onClick={() => abrirEditar(u)}>Editar</Button>
                       </td>
+                      <td>
+                        <Button variant="ghost" size="sm" onClick={() => { setUsuarioTarget(u); setDesactivarOpen(true); }}>
+                          Desactivar
+                        </Button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -798,6 +930,22 @@ export function UsersPage() {
           <div className="form-actions">
             <Button variant="outline" onClick={() => setFormOpen(false)}>Cancelar</Button>
             <Button onClick={() => void guardar()} disabled={sending}>{sending ? "Guardando…" : "Guardar usuario"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={desactivarOpen} onOpenChange={setDesactivarOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Desactivar usuario</DialogTitle>
+            <DialogDescription>El usuario perderá el acceso a la empresa. El registro se conserva.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <p className="text-sm text-muted-foreground">¿Estás seguro de desactivar a <strong>{usuarioTarget?.username}</strong>?</p>
+          </div>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setDesactivarOpen(false)}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => usuarioTarget && void desactivar(usuarioTarget)} disabled={sending}>{sending ? "Desactivando…" : "Desactivar"}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -888,6 +1036,8 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
   const config = moduleConfig[module];
   const [tab, setTab] = useState<string>(config.tabs[0] ?? "Todas");
   const [query, setQuery] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const [page, setPage] = useState(1);
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState(false);
@@ -901,6 +1051,10 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
   const esPagos = module === "pagos-anulados";
   const esBitacora = module === "bitacora";
   const tieneLista = esCot || esPagos || esBitacora;
+
+  const fechaDesdeISO = desde ? new Date(`${desde}T00:00:00-04:00`).toISOString() : undefined;
+  const fechaHastaISO = hasta ? new Date(`${hasta}T23:59:59-04:00`).toISOString() : undefined;
+  const fechaDeEvento = (b: BitacoraEntry) => b.creadoEn ?? b.fecha ?? b.createdAt ?? null;
 
   const params: Record<string, string> = {};
   if (query.trim()) params['q'] = query.trim();
@@ -919,6 +1073,10 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
   if (esBitacora) {
     params['limite'] = "50";
     if (cursor) params['cursor'] = cursor;
+    if (tab === "Ventas") params['categoria'] = 'VENTAS';
+    if (tab === "Administración") params['categoria'] = 'ADMIN';
+    if (fechaDesdeISO) params['desde'] = fechaDesdeISO;
+    if (fechaHastaISO) params['hasta'] = fechaHastaISO;
   }
 
   const { data: cotizaciones, isLoading: cargandoCot, error: errorCot, refetch: refetchCot } = useQuery({
@@ -934,6 +1092,11 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
   const { data: bitacora, isLoading: cargandoBitacora, error: errorBitacora, refetch: refetchBitacora } = useQuery({
     queryKey: ["bitacora", params],
     queryFn: () => API.getBitacora(params),
+    enabled: esBitacora,
+  });
+  const { data: integridad, error: errorIntegridad, refetch: refetchIntegridad } = useQuery({
+    queryKey: ["bitacora", "integridad"],
+    queryFn: () => API.getIntegridadBitacora(),
     enabled: esBitacora,
   });
   const { data: clientes } = useQuery({
@@ -954,6 +1117,7 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
     if (esCot) void refetchCot();
     if (esPagos) void refetchPagos();
     if (esBitacora) void refetchBitacora();
+    if (esBitacora) void refetchIntegridad();
   };
 
   const crearCotizacion = async () => {
@@ -995,10 +1159,10 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
   };
 
   return (
-    <>
+    <div className={esCot ? "modulo-cotizaciones" : esBitacora ? "modulo-bitacora" : undefined}>
       <Heading title={config.title} description={config.description}>
         {tieneLista ? (
-          <Button onClick={() => (esCot ? (setError(null), setCrearOpen(true)) : recargar())}>
+          <Button type="button" onClick={() => (esCot ? (setError(null), setCrearOpen(true)) : recargar())}>
             {esCot ? <Plus /> : <ArrowRight />}
             {config.action}
           </Button>
@@ -1010,10 +1174,13 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
         )}
       </Heading>
       <section className="panel">
-        <div className="tabs-row">
+        <div className="tabs-row" role="tablist" aria-label={`Filtros de ${config.title}`}>
           {config.tabs.map((t) => (
             <Button
               key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
               variant="ghost"
               className={tab === t ? "active" : ""}
               onClick={() => { setTab(t); setPage(1); setCursor(undefined); }}
@@ -1022,6 +1189,14 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
             </Button>
           ))}
         </div>
+        {esBitacora ? (
+          <p className="caja-tab-guia" role="note">
+            <Info size={14} className="shrink-0" />
+            Eventos inmutables del servidor. «Ventas» y «Administración» filtran por categoría;
+            usa «Desde» y «Hasta» para acotar fechas, y la insignia verifica que la cadena de
+            auditoría no fue alterada.
+          </p>
+        ) : null}
         {tieneLista ? (
           <>
             <div className="toolbar">
@@ -1035,6 +1210,55 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
                 />
               </div>
               {esBitacora && <span className="text-xs text-muted-foreground">{bitacora?.['datos']?.length ?? 0} eventos</span>}
+              {esBitacora ? (
+                <>
+                  <div className="date-control">
+                    <label htmlFor="bitacora-desde">Desde</label>
+                    <Input
+                      id="bitacora-desde"
+                      type="date"
+                      value={desde}
+                      max={hasta || undefined}
+                      onChange={(e) => { setDesde(e.target.value); setCursor(undefined); }}
+                    />
+                  </div>
+                  <div className="date-control">
+                    <label htmlFor="bitacora-hasta">Hasta</label>
+                    <Input
+                      id="bitacora-hasta"
+                      type="date"
+                      value={hasta}
+                      min={desde || undefined}
+                      onChange={(e) => { setHasta(e.target.value); setCursor(undefined); }}
+                    />
+                  </div>
+                  {query || desde || hasta || tab !== config.tabs[0] ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setQuery("");
+                        setDesde("");
+                        setHasta("");
+                        setTab(config.tabs[0] ?? "Todas");
+                        setPage(1);
+                        setCursor(undefined);
+                      }}
+                    >
+                      Limpiar filtros
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+              {esBitacora && integridad ? (
+                <span className={`badge ${integridad.valido ? "neutral" : "warning"}`}>
+                  <span className="badge-dot" />
+                  {integridad.valido
+                    ? `Cadena íntegra · ${integridad.registrosVerificados ?? 0} registros`
+                    : `Cadena alterada · ${integridad.motivo ?? "hash inconsistente"}`}
+                </span>
+              ) : null}
             </div>
             {errorLista ? (
               <div className="settings-content">
@@ -1098,7 +1322,16 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
                     <tbody>
                       {(bitacora?.['datos'] ?? []).map((b: BitacoraEntry) => (
                         <tr key={b.id}>
-                          <td>{b.fecha || b.createdAt ? new Date(String(b.fecha || b.createdAt)).toLocaleString("es-VE") : "—"}</td>
+                          <td>
+                            {fechaDeEvento(b) ? (
+                              <>
+                                <strong>{new Date(String(fechaDeEvento(b))).toLocaleDateString("es-VE")}</strong>
+                                <div className="text-muted-foreground text-[11px] mt-1">
+                                  {new Date(String(fechaDeEvento(b))).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" })}
+                                </div>
+                              </>
+                            ) : "—"}
+                          </td>
                           <td>{b.categoria}</td>
                           <td>{b.accion}</td>
                           <td>{b.usuario?.nombre ?? b.usuario?.username ?? "—"}</td>
@@ -1123,7 +1356,7 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
             ) : null}
             {esBitacora && bitacora?.['siguienteCursor'] ? (
               <div className="table-footer">
-                <Button variant="outline" size="sm" onClick={() => setCursor(bitacora['siguienteCursor'] ?? undefined)}>Cargar más</Button>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCursor(bitacora['siguienteCursor'] ?? undefined)}>Cargar más</Button>
               </div>
             ) : null}
           </>
@@ -1169,7 +1402,7 @@ export function ModulePage({ module }: { module: keyof typeof moduleConfig }) {
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 function AdminPanel() {
@@ -1200,6 +1433,79 @@ function AdminPanel() {
   const [planType, setPlanType] = useState<"monthly" | "lifetime">("monthly");
   const [meses, setMeses] = useState(1);
   const [dias, setDias] = useState(0);
+  const [passwordTarget, setPasswordTarget] = useState<{ id: string; username: string } | null>(null);
+  const [nuevaPassword, setNuevaPassword] = useState("");
+  const [purgando, setPurgando] = useState(false);
+  const { data: cuentasPanel } = useQuery({
+    queryKey: ["activaciones", "usuarios"],
+    queryFn: () => API.getActivacionesUsuarios({ limit: "100" }),
+  });
+  const archivadas = (cuentasPanel?.data ?? []).filter((u) => u['archivado'] === true || u['deletedAt']);
+
+  const restaurarEmpresaFila = async (u: Record<string, any>) => {
+    const id = String(u['id']);
+    setSending(id);
+    setError(null);
+    try {
+      const res = await API.restaurarEmpresa(id);
+      await queryClient.invalidateQueries({ queryKey: ["activaciones"] });
+      setError(res.message ?? "Empresa restaurada.");
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo restaurar la empresa.");
+    } finally {
+      setSending(null);
+    }
+  };
+
+  const cambiarPassword = async () => {
+    if (!passwordTarget?.id) return;
+    if (nuevaPassword.trim().length < 4) {
+      setError("La nueva contraseña debe tener al menos 4 caracteres.");
+      return;
+    }
+    setSending(passwordTarget.id);
+    setError(null);
+    try {
+      const res = await API.resetPasswordUsuario(passwordTarget.id, nuevaPassword.trim());
+      await queryClient.invalidateQueries({ queryKey: ["activaciones"] });
+      setPasswordTarget(null);
+      setNuevaPassword("");
+      setError(res.message ?? "Contraseña actualizada.");
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo actualizar la contraseña.");
+    } finally {
+      setSending(null);
+    }
+  };
+
+  const restaurarCuenta = async (u: Record<string, any>) => {
+    const id = String(u['id']);
+    setSending(id);
+    setError(null);
+    try {
+      const res = await API.restaurarUsuario(id);
+      await queryClient.invalidateQueries({ queryKey: ["activaciones"] });
+      setError(res.message ?? "Cuenta restaurada.");
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo restaurar la cuenta.");
+    } finally {
+      setSending(null);
+    }
+  };
+
+  const purgarAhora = async () => {
+    setPurgando(true);
+    setError(null);
+    try {
+      const res = await API.purgarArchivados();
+      await queryClient.invalidateQueries({ queryKey: ["activaciones"] });
+      setError(res.message ?? "Purga ejecutada.");
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo ejecutar la purga.");
+    } finally {
+      setPurgando(false);
+    }
+  };
 
   const cambiarEstado = async (id: string, activo: boolean) => {
     setSending(id);
@@ -1284,14 +1590,39 @@ function AdminPanel() {
                     <td>{String(u['subscriptionStatus'] ?? "—")}</td>
                     <td>{u['archivada'] ? "Sí" : "No"}</td>
                     <td>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={sending === u['id'] || u['archivada'] === true}
-                        onClick={() => activarDesdeFila(u)}
-                      >
-                        {u['activo'] ? "Suspender" : "Activar"}
-                      </Button>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={sending === u['id'] || u['archivada'] === true}
+                          onClick={() => activarDesdeFila(u)}
+                        >
+                          {u['activo'] ? "Suspender" : "Activar"}
+                        </Button>
+                        {u['archivada'] === true ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={sending === u['id']}
+                            onClick={() => void restaurarEmpresaFila(u)}
+                          >
+                            Restaurar
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setPasswordTarget({
+                              id: String(u['id']),
+                              username: String(u['username'] ?? "—"),
+                            });
+                            setNuevaPassword("");
+                          }}
+                        >
+                          Contraseña
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1360,6 +1691,75 @@ function AdminPanel() {
           </div>
         </section>
       ) : null}
+
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <h2>Cuentas archivadas</h2>
+            <p>Restaura cuentas antes de su borrado programado o ejecuta la purga.</p>
+          </div>
+          <Button variant="outline" onClick={() => void purgarAhora()} disabled={purgando}>
+            {purgando ? "Purgando…" : "Purgar ahora"}
+          </Button>
+        </div>
+        {archivadas.length ? (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Usuario</th><th>Rol</th><th>Archivado</th><th /></tr></thead>
+              <tbody>
+                {archivadas.map((u) => (
+                  <tr key={String(u['id'])}>
+                    <td>{String(u['username'] ?? "—")}</td>
+                    <td>{String(u['rol'] ?? "—")}</td>
+                    <td>{u['deletedAt'] ? new Date(String(u['deletedAt'])).toLocaleDateString("es-VE") : "—"}</td>
+                    <td>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={sending === u['id']}
+                        onClick={() => void restaurarCuenta(u)}
+                      >
+                        Restaurar
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="panel-header"><p className="text-muted-foreground">No hay cuentas archivadas.</p></div>
+        )}
+      </section>
+
+      <Dialog open={!!passwordTarget} onOpenChange={(v) => { if (!v) { setPasswordTarget(null); setNuevaPassword(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restablecer contraseña</DialogTitle>
+            <DialogDescription>
+              Se invalidarán las sesiones activas del usuario <strong>{passwordTarget?.username}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="form-field">
+              <label htmlFor="admin-nueva-password">Nueva contraseña (mínimo 4 caracteres)</label>
+              <Input
+                id="admin-nueva-password"
+                type="password"
+                value={nuevaPassword}
+                onChange={(e) => setNuevaPassword(e.target.value)}
+                placeholder="Nueva contraseña"
+              />
+            </div>
+          </div>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setPasswordTarget(null)}>Cancelar</Button>
+            <Button onClick={() => void cambiarPassword()} disabled={!!sending || nuevaPassword.trim().length < 4}>
+              {sending ? "Actualizando…" : "Actualizar contraseña"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -1498,27 +1898,459 @@ function ActivacionesPanel() {
           </div>
         </DialogContent>
       </Dialog>
+      <PromocionesPanel />
+      <NoticiasPanel />
     </>
   );
 }
 
-function RespaldosPanel() {
+type PromocionFila = Record<string, any>;
+
+const PROMOCION_VACIA = {
+  codigo: "",
+  titulo: "",
+  descripcion: "",
+  descuentoPorc: "",
+  diasExtraTrial: "0",
+  planDestino: "",
+  usosMaximos: "100",
+  fechaFin: "",
+  activo: true,
+};
+
+function PromocionesPanel() {
+  const queryClient = useQueryClient();
+  const { data: promociones, isLoading, error: listError } = useQuery({
+    queryKey: ["activaciones", "promociones"],
+    queryFn: () => API.getPromociones(),
+  });
+  const [formOpen, setFormOpen] = useState(false);
+  const [editando, setEditando] = useState<PromocionFila | null>(null);
+  const [form, setForm] = useState({ ...PROMOCION_VACIA });
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [eliminando, setEliminando] = useState<PromocionFila | null>(null);
+
+  const abrirNueva = () => {
+    setEditando(null);
+    setForm({ ...PROMOCION_VACIA });
+    setError(null);
+    setFormOpen(true);
+  };
+
+  const abrirEditar = (p: PromocionFila) => {
+    setEditando(p);
+    setForm({
+      codigo: String(p["codigo"] ?? ""),
+      titulo: String(p["titulo"] ?? ""),
+      descripcion: String(p["descripcion"] ?? ""),
+      descuentoPorc: p["descuentoPorc"] == null ? "" : String(p["descuentoPorc"]),
+      diasExtraTrial: String(p["diasExtraTrial"] ?? 0),
+      planDestino: String(p["planDestino"] ?? ""),
+      usosMaximos: String(p["usosMaximos"] ?? 100),
+      fechaFin: p["fechaFin"] ? new Date(String(p["fechaFin"])).toISOString().slice(0, 10) : "",
+      activo: p["activo"] !== false,
+    });
+    setError(null);
+    setFormOpen(true);
+  };
+
+  const guardar = async () => {
+    if (!form.codigo.trim() || !form.titulo.trim()) {
+      setError("El código y el título son obligatorios.");
+      return;
+    }
+    setSending(true);
+    setError(null);
+    try {
+      const body: Record<string, any> = {
+        titulo: form.titulo.trim(),
+        descripcion: form.descripcion.trim() || null,
+        descuentoPorc: form.descuentoPorc.trim() ? Number(form.descuentoPorc) : null,
+        diasExtraTrial: Number(form.diasExtraTrial || 0),
+        usosMaximos: Number(form.usosMaximos || 100),
+        ...(form.planDestino.trim() ? { planDestino: form.planDestino.trim() } : {}),
+        ...(form.fechaFin ? { fechaFin: form.fechaFin } : {}),
+      };
+      if (editando) {
+        await API.actualizarPromocion(String(editando["id"]), { ...body, activo: form.activo });
+      } else {
+        await API.crearPromocion({ ...body, codigo: form.codigo.trim().toUpperCase() });
+      }
+      await queryClient.invalidateQueries({ queryKey: ["activaciones", "promociones"] });
+      setFormOpen(false);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo guardar la promoción.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const alternarActivo = async (p: PromocionFila) => {
+    setSending(true);
+    setError(null);
+    try {
+      await API.actualizarPromocion(String(p["id"]), { activo: p["activo"] === false });
+      await queryClient.invalidateQueries({ queryKey: ["activaciones", "promociones"] });
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo cambiar el estado de la promoción.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const confirmarEliminar = async () => {
+    if (!eliminando) return;
+    setSending(true);
+    setError(null);
+    try {
+      await API.eliminarPromocion(String(eliminando["id"]));
+      await queryClient.invalidateQueries({ queryKey: ["activaciones", "promociones"] });
+      setEliminando(null);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo eliminar la promoción.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h2>Promociones</h2>
+          <p>Códigos promocionales aplicables al registro de nuevas empresas.</p>
+        </div>
+        <Button onClick={abrirNueva}><Plus /> Nueva promoción</Button>
+      </div>
+      {listError ? (
+        <Empty title="No se pudieron cargar las promociones" description={(listError as ApiError).message} icon={FileText} />
+      ) : isLoading ? (
+        <div className="panel-header"><p className="text-muted-foreground">Consultando promociones…</p></div>
+      ) : promociones?.length ? (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead><tr><th>Código</th><th>Título</th><th>Descuento</th><th>Días trial</th><th>Usos</th><th>Vence</th><th>Activa</th><th /></tr></thead>
+            <tbody>
+              {promociones.map((p) => (
+                <tr key={String(p["id"])}>
+                  <td><strong>{String(p["codigo"] ?? "—")}</strong></td>
+                  <td>{String(p["titulo"] ?? "—")}</td>
+                  <td>{p["descuentoPorc"] != null ? `${String(p["descuentoPorc"])}%` : "—"}</td>
+                  <td>{String(p["diasExtraTrial"] ?? 0)}</td>
+                  <td>{String(p["usosMaximos"] ?? "—")}</td>
+                  <td>{p["fechaFin"] ? new Date(String(p["fechaFin"])).toLocaleDateString("es-VE") : "—"}</td>
+                  <td><span className={`badge ${p["activo"] !== false ? "neutral" : "warning"}`}><span className="badge-dot" />{p["activo"] !== false ? "Sí" : "No"}</span></td>
+                  <td>
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => abrirEditar(p)}>Editar</Button>
+                      <Button variant="ghost" size="sm" disabled={sending} onClick={() => void alternarActivo(p)}>
+                        {p["activo"] !== false ? "Desactivar" : "Activar"}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setEliminando(p)} aria-label="Eliminar promoción"><Trash2 size={14} /></Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty title="Sin promociones" description="Crea la primera promoción con el botón «Nueva promoción»." icon={FileText} />
+      )}
+      {error ? <div className="notice mt-4" role="alert"><Info size={15} className="shrink-0" /><span>{error}</span></div> : null}
+
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editando ? "Editar promoción" : "Nueva promoción"}</DialogTitle>
+            <DialogDescription>El código se usa en el registro; puede ir en mayúsculas.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="form-field"><label htmlFor="promo-codigo">Código</label><Input id="promo-codigo" value={form.codigo} disabled={!!editando} onChange={(e) => setForm({ ...form, codigo: e.target.value })} /></div>
+            <div className="form-field"><label htmlFor="promo-titulo">Título</label><Input id="promo-titulo" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} /></div>
+            <div className="form-field"><label htmlFor="promo-descripcion">Descripción</label><Input id="promo-descripcion" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })} /></div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="form-field"><label htmlFor="promo-descuento">Descuento %</label><Input id="promo-descuento" type="number" min="0" max="100" step="0.01" value={form.descuentoPorc} onChange={(e) => setForm({ ...form, descuentoPorc: e.target.value })} /></div>
+              <div className="form-field"><label htmlFor="promo-dias">Días extra de prueba</label><Input id="promo-dias" type="number" min="0" step="1" value={form.diasExtraTrial} onChange={(e) => setForm({ ...form, diasExtraTrial: e.target.value })} /></div>
+              <div className="form-field"><label htmlFor="promo-usos">Usos máximos</label><Input id="promo-usos" type="number" min="1" step="1" value={form.usosMaximos} onChange={(e) => setForm({ ...form, usosMaximos: e.target.value })} /></div>
+              <div className="form-field"><label htmlFor="promo-fin">Fecha de fin</label><Input id="promo-fin" type="date" value={form.fechaFin} onChange={(e) => setForm({ ...form, fechaFin: e.target.value })} /></div>
+            </div>
+            <div className="form-field"><label htmlFor="promo-plan">Plan destino (opcional)</label><select id="promo-plan" className="select-control w-full" value={form.planDestino} onChange={(e) => setForm({ ...form, planDestino: e.target.value })}><option value="">Cualquiera</option><option value="monthly">Mensual</option><option value="lifetime">Lifetime</option></select></div>
+            {editando ? (
+              <div className="form-field flex items-center gap-2"><Switch id="promo-activa" checked={form.activo} onCheckedChange={(v) => setForm({ ...form, activo: v })} /><label htmlFor="promo-activa">Promoción activa</label></div>
+            ) : null}
+          </div>
+          {error ? <div className="notice mt-4" role="alert"><Info size={15} className="shrink-0" /><span>{error}</span></div> : null}
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setFormOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void guardar()} disabled={sending}>{sending ? "Guardando…" : "Guardar promoción"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!eliminando} onOpenChange={(v) => { if (!v) setEliminando(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Eliminar promoción</DialogTitle>
+            <DialogDescription>La promoción «{eliminando?.["codigo"] ?? ""}» dejará de estar disponible.</DialogDescription>
+          </DialogHeader>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setEliminando(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => void confirmarEliminar()} disabled={sending}>{sending ? "Eliminando…" : "Eliminar"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+const NOTICIA_VACIA = {
+  titulo: "",
+  subtitulo: "",
+  contenido: "",
+  imagenUrl: "",
+  videoUrl: "",
+  categoria: "Anuncio",
+  destacado: false,
+  publicado: true,
+};
+
+function NoticiasPanel() {
+  const queryClient = useQueryClient();
+  const { data: noticias, isLoading, error: listError } = useQuery({
+    queryKey: ["activaciones", "noticias"],
+    queryFn: () => API.getNoticias(),
+  });
+  const [formOpen, setFormOpen] = useState(false);
+  const [editando, setEditando] = useState<PromocionFila | null>(null);
+  const [form, setForm] = useState({ ...NOTICIA_VACIA });
+  const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [eliminando, setEliminando] = useState<PromocionFila | null>(null);
+
+  const abrirNueva = () => {
+    setEditando(null);
+    setForm({ ...NOTICIA_VACIA });
+    setError(null);
+    setFormOpen(true);
+  };
+
+  const abrirEditar = (n: PromocionFila) => {
+    setEditando(n);
+    setForm({
+      titulo: String(n["titulo"] ?? ""),
+      subtitulo: String(n["subtitulo"] ?? ""),
+      contenido: String(n["contenido"] ?? ""),
+      imagenUrl: String(n["imagenUrl"] ?? ""),
+      videoUrl: String(n["videoUrl"] ?? ""),
+      categoria: String(n["categoria"] ?? "Anuncio"),
+      destacado: Boolean(n["destacado"]),
+      publicado: n["publicado"] !== false,
+    });
+    setError(null);
+    setFormOpen(true);
+  };
+
+  const guardar = async () => {
+    if (!form.titulo.trim() || !form.contenido.trim()) {
+      setError("El título y el contenido son obligatorios.");
+      return;
+    }
+    setSending(true);
+    setError(null);
+    try {
+      const body = {
+        titulo: form.titulo.trim(),
+        subtitulo: form.subtitulo.trim(),
+        contenido: form.contenido.trim(),
+        imagenUrl: form.imagenUrl.trim(),
+        videoUrl: form.videoUrl.trim(),
+        categoria: form.categoria.trim() || "Anuncio",
+        destacado: form.destacado,
+        publicado: form.publicado,
+      };
+      if (editando) await API.actualizarNoticia(String(editando["id"]), body);
+      else await API.crearNoticia(body);
+      await queryClient.invalidateQueries({ queryKey: ["activaciones", "noticias"] });
+      setFormOpen(false);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo guardar la noticia.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const confirmarEliminar = async () => {
+    if (!eliminando) return;
+    setSending(true);
+    setError(null);
+    try {
+      await API.eliminarNoticia(String(eliminando["id"]));
+      await queryClient.invalidateQueries({ queryKey: ["activaciones", "noticias"] });
+      setEliminando(null);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo eliminar la noticia.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h2>Noticias y anuncios</h2>
+          <p>Contenido de la landing pública. El video tiene prioridad sobre la imagen.</p>
+        </div>
+        <Button onClick={abrirNueva}><Plus /> Nueva noticia</Button>
+      </div>
+      {listError ? (
+        <Empty title="No se pudieron cargar las noticias" description={(listError as ApiError).message} icon={FileText} />
+      ) : isLoading ? (
+        <div className="panel-header"><p className="text-muted-foreground">Consultando noticias…</p></div>
+      ) : noticias?.length ? (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead><tr><th>Título</th><th>Categoría</th><th>Publicada</th><th>Destacada</th><th /></tr></thead>
+            <tbody>
+              {noticias.map((n) => (
+                <tr key={String(n["id"])}>
+                  <td><strong>{String(n["titulo"] ?? "—")}</strong><div className="text-muted-foreground text-[11px] mt-0.5">{String(n["subtitulo"] ?? "")}</div></td>
+                  <td>{String(n["categoria"] ?? "—")}</td>
+                  <td><span className={`badge ${n["publicado"] !== false ? "neutral" : "warning"}`}><span className="badge-dot" />{n["publicado"] !== false ? "Sí" : "No"}</span></td>
+                  <td>{n["destacado"] ? "Sí" : "No"}</td>
+                  <td>
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => abrirEditar(n)}>Editar</Button>
+                      <Button variant="ghost" size="sm" onClick={() => setEliminando(n)} aria-label="Eliminar noticia"><Trash2 size={14} /></Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty title="Sin noticias" description="Crea la primera noticia con el botón «Nueva noticia»." icon={FileText} />
+      )}
+      {error ? <div className="notice mt-4" role="alert"><Info size={15} className="shrink-0" /><span>{error}</span></div> : null}
+
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editando ? "Editar noticia" : "Nueva noticia"}</DialogTitle>
+            <DialogDescription>El medio se aloja fuera de la app; pega la URL de YouTube/Vimeo o del archivo.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="form-field"><label htmlFor="not-titulo">Título</label><Input id="not-titulo" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} /></div>
+            <div className="form-field"><label htmlFor="not-subtitulo">Subtítulo</label><Input id="not-subtitulo" value={form.subtitulo} onChange={(e) => setForm({ ...form, subtitulo: e.target.value })} /></div>
+            <div className="form-field"><label htmlFor="not-contenido">Contenido</label><textarea id="not-contenido" className="caja-textarea" rows={4} value={form.contenido} onChange={(e) => setForm({ ...form, contenido: e.target.value })} /></div>
+            <div className="form-field"><label htmlFor="not-categoria">Categoría</label><Input id="not-categoria" value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })} /></div>
+            <div className="form-field"><label htmlFor="not-imagen">URL de imagen</label><Input id="not-imagen" value={form.imagenUrl} onChange={(e) => setForm({ ...form, imagenUrl: e.target.value })} placeholder="https://…/banner.webp" /></div>
+            <div className="form-field"><label htmlFor="not-video">URL de video</label><Input id="not-video" value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="https://www.youtube.com/watch?v=…" /></div>
+            <div className="form-field flex items-center gap-2"><Switch id="not-destacado" checked={form.destacado} onCheckedChange={(v) => setForm({ ...form, destacado: v })} /><label htmlFor="not-destacado">Destacada</label></div>
+            <div className="form-field flex items-center gap-2"><Switch id="not-publicada" checked={form.publicado} onCheckedChange={(v) => setForm({ ...form, publicado: v })} /><label htmlFor="not-publicada">Publicada</label></div>
+          </div>
+          {error ? <div className="notice mt-4" role="alert"><Info size={15} className="shrink-0" /><span>{error}</span></div> : null}
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setFormOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void guardar()} disabled={sending}>{sending ? "Guardando…" : "Guardar noticia"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!eliminando} onOpenChange={(v) => { if (!v) setEliminando(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Eliminar noticia</DialogTitle>
+            <DialogDescription>La noticia «{eliminando?.["titulo"] ?? ""}» dejará de mostrarse en la landing.</DialogDescription>
+          </DialogHeader>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setEliminando(null)}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => void confirmarEliminar()} disabled={sending}>{sending ? "Eliminando…" : "Eliminar"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+const ETIQUETAS_RESPALDO: Record<string, string> = {
+  clientes: "Clientes",
+  proveedores: "Proveedores",
+  productos: "Productos",
+  productoProveedores: "Prod./proveedor",
+  facturas: "Facturas",
+  itemsFactura: "Ítems de factura",
+  pagos: "Pagos",
+  cierresCaja: "Cierres de caja",
+  cotizaciones: "Cotizaciones",
+  itemsCotizacion: "Ítems de cotización",
+  cuentasPorCobrar: "Cuentas por cobrar",
+  gestionesCobranza: "Gestiones",
+  correlativos: "Correlativos",
+  total: "Registros",
+};
+
+function RespaldosPanel() {
+  const queryClient = useQueryClient();
+  const { empresa } = useAuth();
+  const nombreSesion = empresa?.nombre ?? "";
+  const tenantId = empresa?.id ?? "";
+  const [error, setError] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<string | null>(null);
   const [descargando, setDescargando] = useState(false);
+  const [validando, setValidando] = useState(false);
+  const [restaurando, setRestaurando] = useState(false);
+  const [validacion, setValidacion] = useState<ValidacionRespaldo | null>(null);
+  const [archivo, setArchivo] = useState<RespaldoJSON | null>(null);
+  const [nombreArchivo, setNombreArchivo] = useState<string | null>(null);
+  const [confirmar, setConfirmar] = useState("");
+  const [confirmarNombre, setConfirmarNombre] = useState("");
+  const [historial, setHistorial] = useState<EntradaRespaldo[]>([]);
+  const [paqueteMigracion, setPaqueteMigracion] = useState<PaqueteMigracion | null>(null);
+  const [tokenMigracion, setTokenMigracion] = useState("");
+  const [confirmarMigrar, setConfirmarMigrar] = useState("");
+  const [confirmarMigrarNombre, setConfirmarMigrarNombre] = useState("");
+  const [migrando, setMigrando] = useState(false);
+  const [revocando, setRevocando] = useState(false);
+  const [eliminandoId, setEliminandoId] = useState<string | null>(null);
+
+  const cargarHistorial = useCallback(async () => {
+    try {
+      setHistorial(await listarRespaldosLocales());
+    } catch {
+      setHistorial([]);
+    }
+  }, []);
+
+  useEffect(() => { void cargarHistorial(); }, [cargarHistorial]);
 
   const descargar = async () => {
     setDescargando(true);
     setError(null);
+    setMensaje(null);
     try {
       const blob = await API.downloadBackup();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `respaldo-gestorpos-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
+      const texto = await leerTexto(blob);
+      const json = parsearRespaldo(texto);
+      const nombre = nombreRespaldo(new Date(), nombreSesion);
+      descargarTexto(texto, nombre);
+      await guardarRespaldoLocal({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        nombre,
+        generadoEn: json.generadoEn ?? json.timestamp ?? new Date().toISOString(),
+        tamano: new Blob([texto]).size,
+        version: json.version ?? "1.0.0",
+        resumen: json.resumen ?? {},
+        checksum: json.checksum ?? "",
+        contenido: texto,
+        tenantId,
+        tenantNombre: nombreSesion,
+      });
+      await cargarHistorial();
+      setMensaje(`Respaldo creado y guardado en este dispositivo: ${nombre}.`);
     } catch (err) {
       setError((err as ApiError).message || "No se pudo generar el respaldo.");
     } finally {
@@ -1526,24 +2358,421 @@ function RespaldosPanel() {
     }
   };
 
+  const seleccionarArchivo = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setValidando(true);
+    setError(null);
+    setMensaje(null);
+    setValidacion(null);
+    setArchivo(null);
+    setConfirmar("");
+    setConfirmarNombre("");
+    setNombreArchivo(file.name);
+    try {
+      const texto = await leerTexto(file);
+      const json = parsearRespaldo(texto);
+      setArchivo(json);
+      // Dry-run: el servidor NO modifica nada en este paso.
+      const resultado = await API.validarBackup(json as Record<string, any>);
+      setValidacion(resultado);
+      if (!resultado.valido) setError(resultado.errores.join(" "));
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo leer el respaldo.");
+    } finally {
+      setValidando(false);
+      e.target.value = "";
+    }
+  };
+
+  const confirmacionCompleta =
+    confirmar === "RESTAURAR" && confirmarNombre.trim() === nombreSesion.trim() && !!nombreSesion;
+
+  const restaurar = async () => {
+    if (!archivo || !validacion?.valido || !confirmacionCompleta) return;
+    setRestaurando(true);
+    setError(null);
+    setMensaje(null);
+    try {
+      // Doble confirmación: acción + nombre REAL de la empresa de la sesión.
+      const res = await API.importarBackup({
+        ...archivo,
+        confirmacion: { accion: "RESTAURAR", nombre: confirmarNombre.trim() },
+      });
+      setMensaje(`${res.message} Registros restaurados: ${res.resumen?.["total"] ?? 0}.`);
+      setValidacion(null);
+      setArchivo(null);
+      setConfirmar("");
+      setConfirmarNombre("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["productos"] }),
+        queryClient.invalidateQueries({ queryKey: ["facturas"] }),
+        queryClient.invalidateQueries({ queryKey: ["clientes"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["caja"] }),
+        queryClient.invalidateQueries({ queryKey: ["cxc"] }),
+      ]);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo restaurar el respaldo.");
+    } finally {
+      setRestaurando(false);
+    }
+  };
+
+  const crearMigracion = async () => {
+    setMigrando(true);
+    setError(null);
+    setMensaje(null);
+    try {
+      const resultado = await API.crearMigracion();
+      setPaqueteMigracion(resultado);
+      setTokenMigracion(resultado.token);
+      setMensaje(resultado.message);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo crear la migración.");
+    } finally {
+      setMigrando(false);
+    }
+  };
+
+  const aplicarMigracion = async () => {
+    if (!paqueteMigracion) return;
+    if (confirmarMigrar !== "MIGRAR" || confirmarMigrarNombre.trim() !== nombreSesion.trim()) return;
+    setMigrando(true);
+    setError(null);
+    setMensaje(null);
+    try {
+      const res = await API.aplicarMigracion({
+        token: tokenMigracion.trim(),
+        paquete: paqueteMigracion.paquete,
+        confirmacion: { accion: "MIGRAR", nombre: confirmarMigrarNombre.trim() },
+      });
+      setMensaje(`${res.message} Se migraron ${res.resumen?.["total"] ?? 0} registros.`);
+      setPaqueteMigracion(null);
+      setConfirmarMigrar("");
+      setConfirmarMigrarNombre("");
+      await queryClient.invalidateQueries();
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo aplicar la migración.");
+    } finally {
+      setMigrando(false);
+    }
+  };
+
+  const revocarToken = async () => {
+    if (!tokenMigracion.trim()) return;
+    setRevocando(true);
+    setError(null);
+    setMensaje(null);
+    try {
+      await API.revocarMigracion(tokenMigracion.trim());
+      setPaqueteMigracion(null);
+      setTokenMigracion("");
+      setMensaje("Token revocado.");
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo revocar el token.");
+    } finally {
+      setRevocando(false);
+    }
+  };
+
+  const borrarRespaldo = async (r: EntradaRespaldo) => {
+    setEliminandoId(r.id);
+    setError(null);
+    setMensaje(null);
+    try {
+      await borrarRespaldoLocal(r.id);
+      await cargarHistorial();
+      setMensaje(`Respaldo ${r.nombre} eliminado de este dispositivo.`);
+    } catch (err) {
+      setError((err as ApiError).message || "No se pudo eliminar el respaldo local.");
+    } finally {
+      setEliminandoId(null);
+    }
+  };
+
   return (
-    <>
-      <Heading title="Respaldos" description="Exporta la información de tu empresa desde el servidor.">
-        <Button onClick={() => void descargar()} disabled={descargando}>
+    <div className="modulo-respaldos">
+      <Heading title="Respaldos" description="Exporta, valida y restaura la información de tu empresa con integridad verificada.">
+        <Button type="button" onClick={() => void descargar()} disabled={descargando}>
           <Download />
           {descargando ? "Generando…" : "Crear respaldo"}
         </Button>
       </Heading>
+
+      {mensaje ? <div className="notice resp-mensaje" role="status"><Info size={15} className="shrink-0" /><span>{mensaje}</span></div> : null}
+      {error ? <div className="notice resp-mensaje" role="alert"><Info size={15} className="shrink-0" /><span>{error}</span></div> : null}
+
       <section className="panel settings-content">
-        <h3>Respaldo de datos</h3>
+        <h3>Qué incluye el respaldo</h3>
         <p className="text-xs text-muted-foreground">
-          El archivo JSON incluye la configuración, clientes, productos, facturas, ítems, pagos y correlativos de tu empresa.
-          Guárdalo en un lugar seguro.
+          Respaldo <strong>v3 firmado</strong>: configuración de tu empresa, clientes, proveedores,
+          productos (venta por peso incluida), facturas, ítems, pagos, cierres de caja, cotizaciones,
+          cuentas por cobrar y gestiones. El <strong>tenant va dentro del checksum</strong> y el
+          sobre se autentica con <strong>HMAC</strong>: editar la empresa de un respaldo ajeno lo
+          invalida. La restauración siempre usa la empresa de TU sesión, nunca la del archivo.
         </p>
-        {error ? <div className="notice mt-4" role="alert"><Info size={15} className="shrink-0" /><span>{error}</span></div> : null}
+        <p className="text-xs text-muted-foreground">
+          Por seguridad <strong>no se incluyen</strong> usuarios, contraseñas, roles, bitácora,
+          correlativos globales, noticias ni promociones.
+        </p>
       </section>
-    </>
+
+      <section className="panel settings-content">
+        <h3>Validar y restaurar</h3>
+        <p className="text-xs text-muted-foreground">
+          Selecciona un archivo JSON: se revisa en seco (sin modificar datos) antes de permitir la
+          restauración. Restaurar <strong>reemplaza únicamente los datos de tu empresa</strong>.
+        </p>
+        <div className="form-field mt-4">
+          <label htmlFor="resp-archivo">Archivo de respaldo (.json)</label>
+          <Input
+            id="resp-archivo"
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void seleccionarArchivo(e)}
+            disabled={validando || restaurando}
+          />
+        </div>
+        {validando ? <p className="text-xs text-muted-foreground mt-3">Validando archivo…</p> : null}
+
+        {validacion ? (
+          <div className="resp-preview">
+            <div className="detail-values">
+              <div><span>Archivo</span><strong>{nombreArchivo ?? "—"}</strong></div>
+              <div><span>Generado</span><strong>{fechaLegible(validacion.generadoEn)}</strong></div>
+              <div><span>Versión</span><strong>{validacion.version ?? "—"}</strong></div>
+              <div>
+                <span>Integridad</span>
+                <strong className={validacion.checksumValido && validacion.firmaValida ? "resp-ok" : "resp-bad"}>
+                  {validacion.checksumValido && validacion.firmaValida
+                    ? "Checksum y firma válidos"
+                    : "Checksum o firma inválidos"}
+                </strong>
+              </div>
+              <div>
+                <span>Empresa del respaldo</span>
+                <strong>{validacion.nombreEmpresaRespaldo ?? "No declarada"}</strong>
+              </div>
+            </div>
+            <div className={validacion.tenantCoincide ? "resp-tenant resp-tenant-ok" : "resp-tenant resp-tenant-bad"}>
+              {validacion.tenantCoincide
+                ? `✅ Coincide con tu empresa (${validacion.empresaSesion?.nombre ?? nombreSesion})`
+                : "⛔ Este respaldo pertenece a otra empresa; no se puede restaurar aquí."}
+            </div>
+            <div className="resp-resumen">
+              {Object.entries(validacion.resumen).map(([clave, valor]) => (
+                <span className="badge neutral" key={clave}>
+                  {ETIQUETAS_RESPALDO[clave] ?? clave}: {valor}
+                </span>
+              ))}
+            </div>
+            {validacion.advertencias.length > 0 ? (
+              <ul className="resp-advertencias">
+                {validacion.advertencias.map((a, i) => <li key={i}>{a}</li>)}
+              </ul>
+            ) : null}
+            {validacion.valido ? (
+              <div className="resp-confirmar">
+                <div className="form-field">
+                  <label htmlFor="resp-confirmar">1) Escribe <strong>RESTAURAR</strong></label>
+                  <Input
+                    id="resp-confirmar"
+                    value={confirmar}
+                    onChange={(e) => setConfirmar(e.target.value)}
+                    placeholder="RESTAURAR"
+                    autoComplete="off"
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="resp-confirmar-nombre">
+                    2) Escribe el nombre de tu empresa (<strong>{nombreSesion || "—"}</strong>)
+                  </label>
+                  <Input
+                    id="resp-confirmar-nombre"
+                    value={confirmarNombre}
+                    onChange={(e) => setConfirmarNombre(e.target.value)}
+                    placeholder={nombreSesion}
+                    autoComplete="off"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="resp-peligro"
+                  disabled={!confirmacionCompleta || restaurando || !validacion.tenantCoincide}
+                  onClick={() => void restaurar()}
+                >
+                  <AlertTriangle size={15} />
+                  {restaurando ? "Restaurando…" : "Restaurar respaldo"}
+                </Button>
+              </div>
+            ) : (
+              <div className="notice mt-3" role="alert">
+                <Info size={15} className="shrink-0" />
+                <span>{validacion.errores.join(" ")}</span>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="panel settings-content">
+        <h3>Migrar a un nuevo usuario empresa</h3>
+        <p className="text-xs text-muted-foreground">
+          Única vía autorizada para que los datos de una empresa acaben en otra: un
+          <strong> token de un solo uso</strong> (24 h), firmado y auditado. La empresa de origen
+          <strong> no se modifica</strong> y los IDs se regeneran para no colisionar con otros tenants.
+        </p>
+        {!paqueteMigracion ? (
+          <Button type="button" className="mt-3" variant="outline" disabled={migrando} onClick={() => void crearMigracion()}>
+            <ShieldCheck size={15} />
+            {migrando ? "Generando…" : "Generar paquete y token de migración"}
+          </Button>
+        ) : (
+          <div className="resp-migracion">
+            <div className="notice">
+              <Info size={15} className="shrink-0" />
+              <span>
+                Entrega al nuevo usuario el token y el paquete descargable. Vence el{" "}
+                {fechaLegible(paqueteMigracion.expiraEn)}.
+              </span>
+            </div>
+            <div className="form-field">
+              <label htmlFor="resp-token">Token de migración</label>
+              <Input id="resp-token" value={tokenMigracion} onChange={(e) => setTokenMigracion(e.target.value)} />
+            </div>
+            <div className="detail-values">
+              <div><span>Origen</span><strong>{String(paqueteMigracion.paquete?.["tenant"]?.["nombre"] ?? "—")}</strong></div>
+              <div><span>Registros</span><strong>{String(paqueteMigracion.paquete?.["resumen"]?.["total"] ?? 0)}</strong></div>
+            </div>
+            <div className="resp-confirmar">
+              <div className="form-field">
+                <label htmlFor="resp-migrar">1) Escribe <strong>MIGRAR</strong></label>
+                <Input id="resp-migrar" value={confirmarMigrar} onChange={(e) => setConfirmarMigrar(e.target.value)} placeholder="MIGRAR" />
+              </div>
+              <div className="form-field">
+                <label htmlFor="resp-migrar-nombre">2) Nombre de la empresa destino (<strong>{nombreSesion || "—"}</strong>)</label>
+                <Input id="resp-migrar-nombre" value={confirmarMigrarNombre} onChange={(e) => setConfirmarMigrarNombre(e.target.value)} placeholder={nombreSesion} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => descargarTexto(JSON.stringify(paqueteMigracion.paquete, null, 2), "paquete-migracion.json")}>
+                  <Download size={14} /> Descargar paquete
+                </Button>
+                <Button
+                  type="button"
+                  className="resp-peligro"
+                  disabled={
+                    migrando ||
+                    confirmarMigrar !== "MIGRAR" ||
+                    confirmarMigrarNombre.trim() !== nombreSesion.trim() ||
+                    !tokenMigracion.trim()
+                  }
+                  onClick={() => void aplicarMigracion()}
+                >
+                  <AlertTriangle size={15} /> {migrando ? "Migrando…" : "Aplicar migración"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={revocando || !tokenMigracion.trim()}
+                  onClick={() => void revocarToken()}
+                >
+                  {revocando ? "Revocando…" : "Revocar token"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="panel settings-content">
+        <h3>Respaldos en este dispositivo</h3>
+        <p className="text-xs text-muted-foreground">
+          Copias locales de los últimos 5 respaldos generados. Puedes volver a descargarlas sin
+          consultar al servidor. La fuente de verdad sigue siendo el export del backend.
+        </p>
+        {historial.length === 0 ? (
+          <p className="text-xs text-muted-foreground mt-3">Todavía no hay respaldos guardados aquí.</p>
+        ) : (
+          <div className="table-wrap mt-3">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Archivo</th>
+                  <th>Generado</th>
+                  <th>Tamaño</th>
+                  <th>Registros</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historial.map((r) => (
+                  <tr key={r.id}>
+                    <td><strong>{r.nombre}</strong><div className="text-[11px] text-muted-foreground">v{r.version}</div></td>
+                    <td>{fechaLegible(r.generadoEn)}</td>
+                    <td>{formatearTamano(r.tamano)}</td>
+                    <td>{r.resumen?.["total"] ?? 0}</td>
+                    <td>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!r.contenido}
+                          onClick={() => descargarTexto(r.contenido, r.nombre)}
+                        >
+                          <Download size={13} /> Descargar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={eliminandoId === r.id}
+                          aria-label={`Eliminar respaldo ${r.nombre}`}
+                          onClick={() => void borrarRespaldo(r)}
+                        >
+                          <Trash2 size={13} />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
   );
+}
+
+const SISTEMA_WHATSAPP = "+584127723148";
+
+function construirUrlWhatsAppLocal(datos: {
+  solicitudId?: string | undefined;
+  nombreEmpresa?: string | undefined;
+  plan: string;
+  metodoPagoLabel: string;
+  referencia: string;
+  montoHecho?: string | undefined;
+  telefonoEmisor?: string | undefined;
+  tieneComprobante: boolean;
+}) {
+  const numero = SISTEMA_WHATSAPP.replace(/\D/g, "");
+  const planLabel = datos.plan === "lifetime" ? "Lifetime" : "Mensual";
+  const mensaje = [
+    "NUEVO PAGO REPORTADO - WINDYTECH POS",
+    ...(datos.solicitudId ? [`Solicitud: ${datos.solicitudId}`] : []),
+    `Empresa: ${datos.nombreEmpresa || "—"}`,
+    `Plan: ${planLabel}`,
+    `Método de pago: ${datos.metodoPagoLabel}`,
+    `Referencia: ${datos.referencia}`,
+    `Monto hecho: ${datos.montoHecho || "—"}`,
+    `Teléfono emisor: ${datos.telefonoEmisor || "—"}`,
+    `Comprobante adjunto: ${datos.tieneComprobante ? "Sí" : "No"}`,
+  ].join("\n");
+  return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
 }
 
 function SuscripcionPanel() {
@@ -1553,12 +2782,12 @@ function SuscripcionPanel() {
   const [referencia, setReferencia] = useState("");
   const [montoHecho, setMontoHecho] = useState("");
   const [plan, setPlan] = useState("monthly");
-  const [whatsapp, setWhatsapp] = useState("+584127723148");
   const [nombreEmpresa, setNombreEmpresa] = useState("");
   const [telefonoEmisor, setTelefonoEmisor] = useState("");
   const [dataUrlComprobante, setDataUrlComprobante] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   const METODOS_SAAS: Array<{ value: string; label: string }> = [
@@ -1585,10 +2814,10 @@ function SuscripcionPanel() {
   const abrirReporte = () => {
     setError(null);
     setMensaje(null);
+    setWhatsappUrl(null);
     setReferencia("");
     setMontoHecho("");
     setTelefonoEmisor("");
-    setWhatsapp("+584127723148");
     setNombreEmpresa(empresa?.nombre ?? "");
     setMetodoPago("PAGO_MOVIL");
     setPlan("monthly");
@@ -1607,27 +2836,47 @@ function SuscripcionPanel() {
     setSending(true);
     setError(null);
     try {
-      const datos: any = {
+      const metodoLabel =
+        METODOS_SAAS.find((m) => m.value === metodoPago)?.label ?? metodoPago;
+      const datos = {
         metodoPago,
         referencia: referencia.trim(),
-        montoHecho: montoHecho ? Number(montoHecho) : undefined,
         plan,
+        whatsapp: SISTEMA_WHATSAPP,
+        ...(montoHecho.trim() ? { montoHecho: Number(montoHecho) } : {}),
+        ...(telefonoEmisor.trim() ? { telefonoEmisor: telefonoEmisor.trim() } : {}),
+        ...(nombreEmpresa.trim() ? { nombreEmpresa: nombreEmpresa.trim() } : {}),
+        ...(dataUrlComprobante.trim() ? { dataUrlComprobante: dataUrlComprobante.trim() } : {}),
       };
-      if (telefonoEmisor?.trim()) datos.telefonoEmisor = telefonoEmisor.trim();
-      if (whatsapp?.trim()) datos.whatsapp = whatsapp.trim();
-      if (nombreEmpresa?.trim()) datos.nombreEmpresa = nombreEmpresa.trim();
-      if (dataUrlComprobante) datos.dataUrlComprobante = dataUrlComprobante;
       const res = await API.reportarPago(datos);
+      const waUrl =
+        typeof res["whatsappUrl"] === "string" && res["whatsappUrl"]
+          ? res["whatsappUrl"]
+          : construirUrlWhatsAppLocal({
+              solicitudId: typeof res["solicitudId"] === "string" ? res["solicitudId"] : undefined,
+              nombreEmpresa: nombreEmpresa.trim() || empresa?.nombre || user?.nombre,
+              plan,
+              metodoPagoLabel: metodoLabel,
+              referencia: referencia.trim(),
+              montoHecho: montoHecho.trim() || undefined,
+              telefonoEmisor: telefonoEmisor.trim() || undefined,
+              tieneComprobante: Boolean(dataUrlComprobante.trim()),
+            });
+
+      setWhatsappUrl(waUrl);
       setMensaje(String(res['message'] ?? "Solicitud enviada. Un administrador la revisará."));
       setOpen(false);
       setReferencia("");
       setMontoHecho("");
       setTelefonoEmisor("");
-      setWhatsapp("+584127723148");
       setNombreEmpresa("");
       setDataUrlComprobante("");
       setMetodoPago("PAGO_MOVIL");
       setPlan("monthly");
+
+      if (typeof window !== "undefined") {
+        window.open(waUrl, "_blank", "noopener,noreferrer");
+      }
     } catch (err) {
       setError((err as ApiError).message || "No se pudo reportar el pago.");
     } finally {
@@ -1663,7 +2912,21 @@ function SuscripcionPanel() {
             <strong>{user?.currentPeriodEnd ? new Date(user.currentPeriodEnd).toLocaleDateString("es-VE") : "—"}</strong>
           </div>
         </div>
-        {mensaje ? <div className="notice mt-5"><Check size={16} className="shrink-0" /><span>{mensaje}</span></div> : null}
+        {mensaje ? (
+          <div className="notice mt-5 flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Check size={16} className="shrink-0" />
+              <span>{mensaje}</span>
+            </div>
+            {whatsappUrl ? (
+              <Button variant="outline" size="sm" asChild>
+                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+                  Enviar por WhatsApp
+                </a>
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
@@ -1691,10 +2954,6 @@ function SuscripcionPanel() {
                 <option value="monthly">Mensual</option>
                 <option value="lifetime">Lifetime</option>
               </select>
-            </div>
-            <div className="form-field">
-              <label htmlFor="pago-whatsapp">Teléfono receptor (sistema)</label>
-              <Input id="pago-whatsapp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+584127723148" />
             </div>
             <div className="form-field">
               <label htmlFor="pago-telefono-emisor">Teléfono emisor</label>
@@ -1729,18 +2988,118 @@ function SuscripcionPanel() {
 }
 
 function FiscalPanel() {
-  const { data: fiscal } = useQuery({
+  const { data: fiscal, isLoading: fiscalLoading, error: fiscalError } = useQuery({
     queryKey: ["fiscal", "status"],
     queryFn: () => API.getFiscalStatus(),
   });
+  const { data: fiscalConfig, error: fiscalConfigError } = useQuery({
+    queryKey: ["fiscal", "config"],
+    queryFn: () => API.getFiscalConfig(),
+  });
+
+  const [conectarOpen, setConectarOpen] = useState(false);
+  const [desconectarOpen, setDesconectarOpen] = useState(false);
+  const [port, setPort] = useState("0");
+  const [baudRate, setBaudRate] = useState("9600");
+  const [marca, setMarca] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const conectar = async () => {
+    setSending(true);
+    setFeedback(null);
+    try {
+      const res = await API.conectarFiscal({
+        ...(Number(port) > 0 ? { port: Number(port) } : {}),
+        ...(Number(baudRate) > 0 ? { baudRate: Number(baudRate) } : {}),
+        ...(marca.trim() ? { marca: marca.trim() } : {}),
+      });
+      setFeedback(`Conexión exitosa: ${JSON.stringify(res)}`);
+      setConectarOpen(false);
+    } catch (err) {
+      setFeedback((err as ApiError).message || "No se pudo conectar la máquina fiscal.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const desconectar = async () => {
+    setSending(true);
+    setFeedback(null);
+    try {
+      const res = await API.desconectarFiscal();
+      setFeedback(`Conexión fiscal cerrada: ${JSON.stringify(res)}`);
+      setDesconectarOpen(false);
+    } catch (err) {
+      setFeedback((err as ApiError).message || "No se pudo cerrar la conexión fiscal.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const generarReporte = async (accion: "reporte-x" | "reporte-z") => {
+    setSending(true);
+    setFeedback(null);
+    try {
+      const res = accion === "reporte-x" ? await API.reporteFiscalX() : await API.reporteFiscalZ();
+      setFeedback(`Reporte ${accion === "reporte-x" ? "X" : "Z"} generado correctamente.`);
+      void res;
+    } catch (err) {
+      setFeedback(
+        (err as ApiError).message || `No se pudo generar el Reporte ${accion === "reporte-x" ? "X" : "Z"}.`,
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const errorPanel =
+    fiscalError ? (
+      <div className="panel settings-content">
+        <Empty
+          title="No se pudo consultar el estado fiscal"
+          description={(fiscalError as ApiError).message}
+          icon={ReceiptText}
+        />
+      </div>
+    ) : null;
+
+  const errorConfigPanel =
+    fiscalConfigError && !fiscalError ? (
+      <div className="panel settings-content">
+        <Empty
+          title="No se pudo consultar la configuración fiscal"
+          description={(fiscalConfigError as ApiError).message}
+          icon={ReceiptText}
+        />
+      </div>
+    ) : null;
+
   return (
     <>
-      <Heading title="Fiscal" description="Estado de la impresora fiscal y documentación." />
+      <Heading title="Fiscal" description="Estado de la impresora fiscal, conexión y reportes." />
+      {errorPanel}
       <section className="panel settings-content">
         <div className="detail-values">
-          <div><span>Impresora fiscal</span><strong>{fiscal?.['conectado'] ? "Conectada" : "Sin conectar"}</strong></div>
+          <div><span>Impresora fiscal</span><strong>{fiscalLoading ? "Consultando…" : fiscal?.['conectado'] ? "Conectada" : "Sin conectar"}</strong></div>
           <div><span>Puerto</span><strong>{fiscal?.['puerto'] ?? "—"}</strong></div>
           <div><span>Marca</span><strong>{fiscal?.['marca'] ?? "—"}</strong></div>
+          {fiscalConfig ? <div><span>Configuración guardada</span><strong>{fiscalConfig['guardada'] ? "Sí" : "No"}</strong></div> : null}
+        </div>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => { setError(null); setFeedback(null); setConectarOpen(true); }} disabled={sending}>
+            Conectar impresora
+          </Button>
+          <Button variant="destructive" onClick={() => { setError(null); setFeedback(null); setDesconectarOpen(true); }} disabled={sending || !fiscal?.['conectado']}>
+            Desconectar
+          </Button>
+          <Button variant="outline" onClick={() => { setError(null); setFeedback(null); void generarReporte("reporte-x"); }} disabled={sending}>
+            Generar Reporte X
+          </Button>
+          <Button variant="outline" onClick={() => { setError(null); setFeedback(null); void generarReporte("reporte-z"); }} disabled={sending}>
+            Generar Reporte Z
+          </Button>
         </div>
         <div className="mt-6">
           <Button variant="outline" asChild>
@@ -1751,6 +3110,68 @@ function FiscalPanel() {
           </Button>
         </div>
       </section>
+      {error ? (
+        <div className="notice" role="alert">
+          <Info size={15} className="shrink-0" />
+          <span>{error}</span>
+        </div>
+      ) : null}
+      {errorConfigPanel}
+      {feedback ? (
+        <div className="notice" role="status">
+          <Info size={15} className="shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      ) : null}
+
+      <Dialog open={conectarOpen} onOpenChange={setConectarOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Conectar máquina fiscal</DialogTitle>
+            <DialogDescription>Registra el puerto serial de la impresora fiscal.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="form-field">
+              <label htmlFor="fiscal-port">Puerto serial</label>
+              <Input id="fiscal-port" type="number" min="0" value={port} onChange={(e) => setPort(e.target.value)} />
+            </div>
+            <div className="form-field">
+              <label htmlFor="fiscal-baudrate">Baud rate</label>
+              <Input id="fiscal-baudrate" type="number" min="0" value={baudRate} onChange={(e) => setBaudRate(e.target.value)} />
+            </div>
+            <div className="form-field">
+              <label htmlFor="fiscal-marca">Marca</label>
+              <Input id="fiscal-marca" value={marca} placeholder="Ej. Epson" onChange={(e) => setMarca(e.target.value)} />
+            </div>
+          </div>
+          {feedback ? (
+            <div className="notice" role="status">
+              <Info size={15} className="shrink-0" />
+              <span>{feedback}</span>
+            </div>
+          ) : null}
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setConectarOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void conectar()} disabled={sending}>{sending ? "Conectando…" : "Conectar"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={desconectarOpen} onOpenChange={setDesconectarOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Desconectar máquina fiscal</DialogTitle>
+            <DialogDescription>Cierra la conexión serial activa.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <p className="text-sm text-muted-foreground">¿Seguro que deseas cerrar la conexión fiscal?</p>
+          </div>
+          <div className="form-actions">
+            <Button variant="outline" onClick={() => setDesconectarOpen(false)}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => void desconectar()} disabled={sending}>{sending ? "Desconectando…" : "Desconectar"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
@@ -1778,9 +3199,17 @@ export function HelpPage() {
             path: "/config",
             icon: Building2,
           },
+          {
+            title: "Aplicación móvil",
+            text: "Descarga el APK oficial para Android.",
+            path: "/descargar",
+            icon: Smartphone,
+          },
         ].map((i) => (
           <article key={i.title} className="report-card">
-            <i.icon />
+            <span className="stat-icon">
+              <i.icon size={18} />
+            </span>
             <h3>{i.title}</h3>
             <p>{i.text}</p>
             <Button variant="outline" asChild>
@@ -1792,6 +3221,11 @@ export function HelpPage() {
               ) : i.path === "/inventario" ? (
                 <Link to="/inventario">
                   Ver inventario
+                  <ArrowRight />
+                </Link>
+              ) : i.path === "/descargar" ? (
+                <Link to="/descargar">
+                  Descargar app
                   <ArrowRight />
                 </Link>
               ) : (
@@ -1807,7 +3241,7 @@ export function HelpPage() {
       <section className="panel mt-6">
         <Empty
           title="Documentación del proyecto"
-          description="Este frontend sigue el kit de GestorPOS. El servidor es la fuente de verdad para tasas, permisos y transacciones."
+          description="Este frontend sigue el sistema visual de WindyTech POS. El servidor es la fuente de verdad para tasas, permisos y transacciones."
           icon={BookOpen}
         />
       </section>
@@ -1825,7 +3259,7 @@ export function DownloadPage() {
 
   return (
     <>
-      <Heading title="GestorPOS para Android" description="Tu espacio de trabajo, también en el teléfono.">
+      <Heading title="WindyTech POS para Android" description="Tu espacio de trabajo, también en el teléfono.">
         {url ? (
           <Button asChild>
             <a href={url} rel="noopener noreferrer" target="_blank">
@@ -1876,6 +3310,10 @@ export function DownloadPage() {
     </>
   );
 }
+/** Credenciales de la cuenta demo del sistema (bootstrap en backend/prisma/create-users.js + seed de catálogo). */
+const DEMO_USUARIO = "bodegon1";
+const DEMO_PASSWORD = "admin123";
+
 export function AuthPage({
   register = false,
   expired = false,
@@ -1902,6 +3340,20 @@ export function AuthPage({
       navigate({ to: user?.rol === "SUPER_ADMIN" ? "/admin" : "/inicio", replace: true });
     }
   }, [token, user, navigate]);
+
+  const iniciarDemo = async () => {
+    setLoading(true);
+    setFormError("");
+    try {
+      const res = await API.login({ username: DEMO_USUARIO, password: DEMO_PASSWORD });
+      loginUser(res.usuario, res.token, res.empresa, res.refreshToken);
+      navigate({ to: res.usuario.rol === "SUPER_ADMIN" ? "/admin" : "/inicio" });
+    } catch (err) {
+      setFormError((err as ApiError).message || "No se pudo iniciar la demostración.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -1959,9 +3411,8 @@ export function AuthPage({
 
   return (
     <div className="auth-page">
-      <div className="auth-content">
+      <div className={`auth-content ${register ? "auth-content--register" : ""}`}>
         <img src="/branding/logo2.png" alt="WindyTech POS" className="auth-brand-logo" />
-        <Brand />
         <h1>
           {expired ? "Suscripción pendiente" : register ? "Crea tu cuenta" : "Bienvenido de nuevo"}
         </h1>
@@ -1969,7 +3420,7 @@ export function AuthPage({
           {expired
             ? "Consulta el estado de tu empresa para continuar."
             : register
-              ? "Empieza a organizar tu negocio con GestorPOS."
+              ? "Empieza a organizar tu negocio con WindyTech POS."
               : "Accede al espacio de trabajo de tu empresa."}
         </p>
         {expired ? (
@@ -1990,7 +3441,7 @@ export function AuthPage({
         ) : (
           <form onSubmit={handleSubmit}>
             {register && (
-              <>
+              <div className="detail-grid">
                 <Field
                   label="Nombre de la empresa"
                   id="registro-empresa"
@@ -2005,7 +3456,7 @@ export function AuthPage({
                   onChange={setRegisterNombrePersona}
                   placeholder="Tu nombre"
                 />
-              </>
+              </div>
             )}
             <Field
               label={register ? "Usuario para iniciar sesión" : "Usuario"}
@@ -2056,7 +3507,7 @@ export function AuthPage({
               <Info className="shrink-0" size={15} />
               {register
                 ? "Tu cuenta se crea en el servidor con 7 días de prueba."
-                : "Inicia sesión para conectar tu sesión con el backend de GestorPOS."}
+                : "Inicia sesión para conectar tu sesión con el backend de WindyTech POS."}
             </div>
           </form>
         )}
@@ -2071,11 +3522,15 @@ export function AuthPage({
             </Link>
           )}
         </div>
-        <Button variant="outline" className="w-full" asChild>
-          <Link to="/">
-            Ver demostración
-            <ArrowRight />
-          </Link>
+        <Button
+          variant="outline"
+          className="w-full"
+          disabled={loading}
+          onClick={() => void iniciarDemo()}
+        >
+          <Play />
+          Ver demostración
+          <ArrowRight />
         </Button>
         <UnavailableDialog
           open={notice}
@@ -2089,7 +3544,7 @@ export function AuthPage({
 export function PublicContent({ title }: { title: string }) {
   return (
     <>
-      <Heading title={title} description="GestorPOS" />
+      <Heading title={title} description="WindyTech POS" />
       <section className="panel">
         <Empty
           title="Contenido pendiente"

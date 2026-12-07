@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/rol.json",
+  "title": "Crear / editar rol dinámico",
+  "type": "object",
+  "required": [
+    "nombre"
+  ],
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "minLength": 1
+    },
+    "descripcion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "permisoIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "title": "permisoId"
+      },
+      "title": "IDs de Permiso (GET /api/roles/permisos)"
+    }
+  },
+  "x-endpoint": "POST /api/roles ; PUT /api/roles/:id",
+  "x-roles": [
+    "EMPRESA",
+    "SUPER_ADMIN"
+  ],
+  "x-list-permisos": "GET /api/roles/permisos"
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/gestion-cobranza.json",
+  "title": "Registrar gestión de cobranza",
+  "type": "object",
+  "required": ["accion", "notas"],
+  "properties": {
+    "accion": { "type": "string", "enum": ["LLAMADA", "CORREO", "WHATSAPP", "VISITA", "OTRO"] },
+    "notas": { "type": "string", "minLength": 1, "title": "Notas (obligatorias)" }
+  },
+  "x-endpoint": "POST /api/cxc/:id/gestion",
+  "x-roles": ["EMPRESA", "CAJA", "SUPER_ADMIN"],
+  "x-actualiza": "ultimaGestion",
+  "x-aging": "0-30 / 31-60 / 61-90 / 90+"
+}

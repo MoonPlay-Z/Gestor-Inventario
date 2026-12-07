@@ -13,6 +13,7 @@ const { tasaParaEmpresa, convertirAMoneda, monedaBasePorEmpresa, monedaExhibicio
 const { paginate, paginatedResponse } = require('../utils/pagination');
 const { containsInsensitive, extraerTerminosBusqueda } = require('../utils/textSearch');
 const { registrar: registrarBitacora, contexto: contextoBitacora } = require('../services/bitacora');
+const { construirComparacionProducto, normalizarCostoUnitarioUSD } = require('../utils/comparacionProveedores');
 
 const UNIDADES_VALIDAS = [
   'UNIDAD', 'KILOGRAMO', 'GRAMO', 'LITRO', 'MILILITRO',
@@ -26,8 +27,21 @@ const likeFrag = (columna, indice) => IS_SQLITE
   ? `LOWER(${columna}) LIKE LOWER($${indice})`
   : `${columna} ILIKE $${indice}`;
 
-// SUPER_ADMIN no gestiona inventario
-router.use(requireRole('EMPRESA', 'CAJA', 'INVENTARIO'));
+// SUPER_ADMIN no gestiona inventario. VISOR puede consultar el catálogo
+// (listado, búsqueda por código y categorías) pero nunca modificarlo.
+router.use(requireRole('EMPRESA', 'CAJA', 'INVENTARIO', 'VISOR'));
+router.use((req, res, next) => {
+  const metodo = (req.method || 'GET').toUpperCase();
+  const esLectura = metodo === 'GET' || metodo === 'HEAD' || metodo === 'OPTIONS';
+  if (req.user?.rol === 'VISOR' && !esLectura) {
+    return next(
+      createBusinessError('El rol Visor tiene acceso de solo lectura al catálogo.', {
+        code: 'VISOR_SOLO_LECTURA',
+      }),
+    );
+  }
+  next();
+});
 
 // GET /api/productos/metricas - Métricas agregadas del inventario
 router.get('/metricas', async (req, res, next) => {
@@ -837,6 +851,37 @@ router.get('/movimientos', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// GET /api/productos/:id/proveedores — Proveedores y comparación de precios del producto.
+router.get('/:id/proveedores', async (req, res, next) => {
+  try {
+    const empresaId = req.user.empresaId || req.user.id;
+    const producto = await prisma.producto.findFirstOrThrow({
+      where: { id: req.params.id, empresaId },
+      include: {
+        proveedores: {
+          include: {
+            proveedor: {
+              select: { id: true, nombre: true, rif: true, telefono: true, activo: true },
+            },
+          },
+        },
+      },
+    });
+    const empresaRefIdProd = await resolverEmpresaRefId(req);
+    const tasaDec = await tasaParaEmpresa(empresaRefIdProd);
+    const tasa = Number(tasaDec) > 0 ? Number(tasaDec) : 1;
+
+    res.json({
+      tasaCambio: tasa,
+      ...construirComparacionProducto({
+        producto,
+        vinculos: producto.proveedores,
+        tasa,
+      }),
+    });
+  } catch (err) { next(err); }
+});
+
 // GET /api/productos/:id
 router.get('/:id', async (req, res, next) => {
   try {
@@ -877,7 +922,14 @@ router.post('/', async (req, res, next) => {
       unidadMedida = 'UNIDAD',
       esVentaPorPeso = false,
       precioPorKilo,
-      toleranciaPeso
+      toleranciaPeso,
+      // ── PROVEEDOR INICIAL OPCIONAL ──
+      proveedorId,
+      monedaProveedor = 'USD',
+      costoProveedor,
+      factorConversion = 1,
+      unidadCompra,
+      skuProveedor,
     } = req.body;
 
     // Validaciones
@@ -943,28 +995,72 @@ router.post('/', async (req, res, next) => {
     }
 
     const empresaId = req.user.empresaId || req.user.id;
-    const producto = await prisma.producto.create({
-      data: {
-        sku: finalSku.toUpperCase(),
-        nombre: nombre.trim(),
-        descripcion: descripcion?.trim() || null,
-        imagenUrl: imagenUrl?.trim() || null,
-        // ── NUEVOS CAMPOS ──
-        unidadMedida,
-        esVentaPorPeso,
-        precioPorKilo: esVentaPorPeso ? toDecimalSeguro(precioPorKilo, 0).toFixed(2) : null,
-        toleranciaPeso: toleranciaPeso !== undefined && toleranciaPeso !== null && toleranciaPeso !== ''
-          ? toDecimalSeguro(toleranciaPeso, 0).toFixed(2)
-          : null,
-        // ── CAMPOS EXISTENTES ──
-        stockActual: stock.toFixed(4),
-        stockMinimo: smin.toFixed(4),
-        precioVenta: precio.toFixed(2),
-        costoCompra: costo.toFixed(2),
-        tasaImpuesto: tasa.toFixed(2),
-        categoria: categoria?.trim() || 'General',
-        empresaId,
-      },
+    let proveedorVinculo = null;
+    if (proveedorId) {
+      proveedorVinculo = await prisma.proveedor.findFirst({
+        where: { id: String(proveedorId), empresaId, activo: true },
+      });
+      if (!proveedorVinculo) {
+        throw createBusinessError('El proveedor seleccionado no existe o no pertenece a tu empresa');
+      }
+    }
+
+    const empresaRefIdCrear = proveedorVinculo ? await resolverEmpresaRefId(req) : null;
+    const tasaCrear = empresaRefIdCrear ? Number(await tasaParaEmpresa(empresaRefIdCrear)) || 1 : 1;
+    const costoProvNorm = proveedorVinculo
+      ? normalizarCostoUnitarioUSD({
+          costoUnitario: costoProveedor ?? costo.toFixed(2),
+          moneda: monedaProveedor,
+          factorConversion,
+          tasa: tasaCrear,
+        })
+      : null;
+
+    const producto = await prisma.$transaction(async (tx) => {
+      const creado = await tx.producto.create({
+        data: {
+          sku: finalSku.toUpperCase(),
+          nombre: nombre.trim(),
+          descripcion: descripcion?.trim() || null,
+          imagenUrl: imagenUrl?.trim() || null,
+          // ── NUEVOS CAMPOS ──
+          unidadMedida,
+          esVentaPorPeso,
+          precioPorKilo: esVentaPorPeso ? toDecimalSeguro(precioPorKilo, 0).toFixed(2) : null,
+          toleranciaPeso: toleranciaPeso !== undefined && toleranciaPeso !== null && toleranciaPeso !== ''
+            ? toDecimalSeguro(toleranciaPeso, 0).toFixed(2)
+            : null,
+          // ── CAMPOS EXISTENTES ──
+          stockActual: stock.toFixed(4),
+          stockMinimo: smin.toFixed(4),
+          precioVenta: precio.toFixed(2),
+          costoCompra: costoProvNorm && costo.eq(0)
+            ? costoProvNorm.costoUnitarioUSDRedondeado
+            : costo.toFixed(2),
+          tasaImpuesto: tasa.toFixed(2),
+          categoria: categoria?.trim() || 'General',
+          empresaId,
+        },
+      });
+
+      if (proveedorVinculo && costoProvNorm) {
+        await tx.productoProveedor.create({
+          data: {
+            empresaId,
+            productoId: creado.id,
+            proveedorId: proveedorVinculo.id,
+            skuProveedor: skuProveedor?.trim() || null,
+            costoUnitario: costoProvNorm.costoUnitario,
+            moneda: costoProvNorm.moneda,
+            unidadCompra: String(unidadCompra || unidadMedida || 'UNIDAD').toUpperCase(),
+            factorConversion: costoProvNorm.factorConversion,
+            esPrincipal: true,
+            ultimaActualizacion: new Date(),
+          },
+        });
+      }
+
+      return creado;
     });
     res.status(201).json(producto);
 

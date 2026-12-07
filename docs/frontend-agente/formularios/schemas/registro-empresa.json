@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "gestorpos/forms/registro-empresa.json",
+  "title": "Registrar empresa + administrador",
+  "description": "POST /api/auth/register-client. Backend usa {username,password,nombre} + metadata. Verificar extras de RegisterPage.",
+  "type": "object",
+  "required": ["username", "password", "nombre"],
+  "properties": {
+    "nombre": { "type": "string", "minLength": 1, "title": "Nombre del negocio (empresa)", "x-normaliza": "trim" },
+    "username": { "type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9_]+$", "x-normaliza": "trim + lowercase", "x-unique": true },
+    "password": { "type": "string", "minLength": 8, "title": "Contraseña", "x-nota": "register-client min 8 (distinto de /api/usuarios min 4; frontend ValidationRules.password=6 UX)" },
+    "locationLatitude": { "type": ["number", "null"], "minimum": -90, "maximum": 90, "x-ambos-o-ninguno": "con locationLongitude" },
+    "locationLongitude": { "type": ["number", "null"], "minimum": -180, "maximum": 180, "x-ambos-o-ninguno": "con locationLatitude" }
+  },
+  "x-endpoint": "POST /api/auth/register-client",
+  "x-rol-creado": "EMPRESA",
+  "x-crea-empresa": "Empresa rif=PENDIENTE-<uuid> ; subscriptionStatus=trialing ; trial 7 días ; el cliente luego configura RIF",
+  "x-respuesta": "201 { message, token(12h, sin refreshToken), usuario{id,username,nombre,rol,empresaId,subscriptionStatus,trialEndsAt} } ; frontend loginUser(..., res.refreshToken=undefined)",
+  "x-auto-login": true,
+  "x-backend-extra-frontend": "RegisterPage recoge más campos/email/consentimientos; el backend register-client solo lee username/password/nombre + location*; verificar UI vs backend",
+  "x-promo": "promoCodigo se aplica vía flujo propio; verificar",
+  "x-no-empresaId": true
+}

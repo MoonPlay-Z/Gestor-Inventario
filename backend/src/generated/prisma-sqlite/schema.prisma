@@ -152,6 +152,8 @@ model Proveedor {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  productos ProductoProveedor[]
+
   @@index([empresaId])
   @@index([nombre])
   @@map("proveedores")
@@ -185,9 +187,10 @@ model Producto {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  empresa         Usuario          @relation("EmpresaProductos", fields: [empresaId], references: [id])
+  empresa         Usuario             @relation("EmpresaProductos", fields: [empresaId], references: [id])
   itemsFactura    ItemFactura[]
   itemsCotizacion ItemCotizacion[]
+  proveedores     ProductoProveedor[]
 
   @@unique([empresaId, sku])
   @@index([empresaId])
@@ -196,9 +199,36 @@ model Producto {
   @@map("productos")
 }
 
+model ProductoProveedor {
+  id                  String   @id @default(uuid())
+  empresaId           String
+  productoId          String
+  proveedorId         String
+  skuProveedor        String?
+  costoUnitario       Float
+  moneda              String   @default("USD")
+  unidadCompra        String   @default("UNIDAD")
+  factorConversion    Float    @default(1)
+  esPrincipal         Boolean  @default(false)
+  tiempoEntregaDias   Int?
+  notas               String?
+  ultimaActualizacion DateTime @default(now())
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  producto  Producto  @relation(fields: [productoId], references: [id], onDelete: Cascade)
+  proveedor Proveedor @relation(fields: [proveedorId], references: [id], onDelete: Cascade)
+
+  @@unique([productoId, proveedorId])
+  @@index([empresaId])
+  @@index([productoId])
+  @@index([proveedorId])
+  @@map("productos_proveedores")
+}
+
 model Factura {
   id                   String    @id @default(uuid())
-  numeroFactura        Int       @unique
+  numeroFactura        Int
   clienteId            String
   cliente              Cliente   @relation(fields: [clienteId], references: [id])
   usuarioId            String?
@@ -229,6 +259,8 @@ model Factura {
   cotizacionOrigen Cotizacion?
   cuentaPorCobrar  CuentaPorCobrar?
 
+  @@unique([empresaId, numeroFactura])
+  @@index([numeroFactura])
   @@index([fechaEmision])
   @@index([usuarioId])
   @@index([clienteId])
