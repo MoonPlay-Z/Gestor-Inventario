@@ -2818,6 +2818,9 @@ export function POS() {
               </div>
             )}
 
+          </div>
+          {/* CTA fijo: el listado del carrito hace scroll, este botón no se sale de pantalla. */}
+          <div className="cart-footer">
             <Button
               className="w-full"
               disabled={

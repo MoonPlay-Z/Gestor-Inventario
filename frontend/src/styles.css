@@ -1627,6 +1627,14 @@ textarea {
 .pos-cart-panel {
   position: sticky;
   top: 84px;
+  display: flex;
+  flex-direction: column;
+  /* El carrito nunca crece más que el viewport: el listado hace scroll y el CTA queda visible. */
+  max-height: calc(100vh - 104px);
+}
+
+.pos-cart-panel .panel-header {
+  flex-shrink: 0;
 }
 
 .pos-products {
@@ -1692,6 +1700,16 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cart-footer {
+  flex-shrink: 0;
+  padding: 0 20px 18px;
+  background: var(--card);
 }
 
 .cart-items {
@@ -2362,6 +2380,11 @@ textarea {
 @media (max-width: 1023px) {
   .pos-cart-panel {
     position: static;
+    max-height: none;
+  }
+
+  .cart-body {
+    overflow: visible;
   }
 
   .wt-cards {
