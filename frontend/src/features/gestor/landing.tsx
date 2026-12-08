@@ -119,6 +119,11 @@ export function Landing() {
                 Descargar la app <ArrowRight />
               </Link>
             </Button>
+            <Button variant="ghost" asChild>
+              <a href="/landing-admin.html">
+                Demo 3D del terminal <ArrowRight />
+              </a>
+            </Button>
           </div>
         </Reveal>
       </section>

@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WindyTech | Plataforma Administrativa POS — Ventas, Inventario y Caja en 3D</title>
+    <meta name="description" content="WT POS de WindyTech: centro administrativo para PyMEs venezolanas. Vende, factura en Bs/USD, controla el inventario y cierra la caja desde un solo lugar." />
+    <link rel="canonical" href="https://windytech.store/landing-admin" />
+    <meta property="og:title" content="WindyTech | Plataforma Administrativa POS" />
+    <meta property="og:description" content="De la venta al cierre: inventario, facturación y caja en un solo sistema." />
+    <meta property="og:image" content="https://windytech.store/og-image.png" />
+    <meta property="og:url" content="https://windytech.store/landing-admin" />
+    <meta property="og:type" content="website" />
+
+    <!-- Favicon oficial WT POS WindyTech (SVG Data URI limpio) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='wt' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%230F766E'/%3E%3Cstop offset='55%25' stop-color='%2314B8A6'/%3E%3Cstop offset='100%25' stop-color='%2334D399'/%3E%3C/linearGradient%3E%3ClinearGradient id='coin' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23FDE047'/%3E%3Cstop offset='100%25' stop-color='%23CA8A04'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' rx='26' fill='%23ffffff'/%3E%3Cpath d='M14 44 L29 88 L43 56 L57 88 L71 50' fill='none' stroke='url(%23wt)' stroke-width='10' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M62 44 C72 32, 92 34, 108 26 C105 38, 92 42, 78 42 L78 72' fill='none' stroke='url(%23wt)' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='85' cy='86' r='11' fill='url(%23coin)'/%3E%3Ctext x='85' y='90' text-anchor='middle' font-family='Arial' font-weight='900' font-size='13' fill='%2378350F'%3E$%3C/text%3E%3C/svg%3E" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Tipografías Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Three.js (Motor 3D WebGL real) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fcfb;
+            color: #0B192C;
+            overflow-x: hidden;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        .font-mono-receipt {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Fondo fluido inspirado en WindyTech (ondas verde menta, esmeralda y destellos dorados) */
+        .windy-bg-waves {
+            background:
+                radial-gradient(circle at 88% 18%, rgba(52, 211, 153, 0.22) 0%, transparent 42%),
+                radial-gradient(circle at 78% 72%, rgba(20, 184, 166, 0.18) 0%, transparent 48%),
+                radial-gradient(circle at 65% 88%, rgba(250, 204, 21, 0.12) 0%, transparent 38%),
+                linear-gradient(135deg, #ffffff 0%, #f4fbf9 52%, #e6f7f2 100%);
+        }
+
+        #webgl-container {
+            touch-action: none;
+            cursor: grab;
+        }
+        #webgl-container:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="windy-bg-waves min-h-screen flex flex-col justify-between selection:bg-emerald-200 selection:text-teal-950">
+
+    <!-- Ondas SVG decorativas de fondo estilo WindyTech -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+        <svg class="absolute right-0 top-0 h-full w-full md:w-3/4 opacity-75" viewBox="0 0 1200 900" fill="none" preserveAspectRatio="none">
+            <defs>
+                <linearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#34D399" stop-opacity="0.18" />
+                    <stop offset="50%" stop-color="#0D9488" stop-opacity="0.14" />
+                    <stop offset="100%" stop-color="#FACC15" stop-opacity="0.12" />
+                </linearGradient>
+                <linearGradient id="wave2" x1="100%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#0F766E" stop-opacity="0.06" />
+                </linearGradient>
+            </defs>
+            <path d="M980 -40 C860 220, 1140 460, 760 660 C520 785, 420 860, 340 940 L1240 940 L1240 -40 Z" fill="url(#wave1)" />
+            <path d="M1080 -40 C930 280, 1180 510, 840 720 C650 835, 560 890, 500 940 L1240 940 L1240 -40 Z" fill="url(#wave2)" />
+            <path d="M1120 80 C960 360, 1120 580, 620 880" stroke="#EAB308" stroke-opacity="0.28" stroke-width="2.5" fill="none" />
+        </svg>
+    </div>
+
+    <!-- Barra de Navegación Superior -->
+    <header class="w-full max-w-7xl mx-auto px-4 sm:px-8 pt-5 pb-3 flex items-center justify-between relative z-20">
+        <a href="https://windytech.store/landing" class="flex items-center gap-3 group">
+            <!-- Logotipo Vectorial Oficial WT POS · WindyTech (Silueta Original) -->
+            <div class="bg-white/95 backdrop-blur-md px-3.5 py-2 rounded-2xl shadow-md shadow-teal-900/5 border border-teal-100 flex items-center gap-3 transition-transform group-hover:scale-[1.02]">
+                <svg class="w-12 h-10" viewBox="0 0 220 155" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="wtGradNav" x1="15" y1="125" x2="205" y2="15" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#0B4F6C" />
+                            <stop offset="45%" stop-color="#0F766E" />
+                            <stop offset="80%" stop-color="#2DD4BF" />
+                            <stop offset="100%" stop-color="#4ADE80" />
+                        </linearGradient>
+                        <linearGradient id="goldCoinNav" x1="142" y1="95" x2="178" y2="131" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#FDE047" />
+                            <stop offset="50%" stop-color="#EAB308" />
+                            <stop offset="100%" stop-color="#B45309" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M14 44 H35 L52 104 L70 44 H88 L106 104 L122 57 C128 55 135 54 142 54 L116 128 H96 L79 72 L62 128 H42 L14 44 Z" fill="url(#wtGradNav)" />
+                    <path d="M132 34 C149 12, 180 15, 212 4 C205 25, 184 30, 159 30 C147 30, 138 32, 132 34 Z" fill="url(#wtGradNav)" />
+                    <path d="M117 53 C134 29, 168 32, 202 25 C197 44, 178 49, 165 49 V98 H146 V49 C133 49, 123 51, 117 53 Z" fill="url(#wtGradNav)" />
+                    <text x="122" y="128" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="30" fill="#0F766E">P</text>
+                    <circle cx="158" cy="116" r="15.5" fill="url(#goldCoinNav)" stroke="#CA8A04" stroke-width="1.8" />
+                    <circle cx="158" cy="116" r="11.8" fill="none" stroke="#FEF08A" stroke-width="1.2" />
+                    <text x="158" y="122.5" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-weight="900" font-size="18" fill="#78350F">$</text>
+                    <text x="177" y="128" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="30" fill="#0F766E">S</text>
+                </svg>
+                <div class="leading-tight border-l border-slate-200 pl-3">
+                    <span class="block font-display font-extrabold text-lg tracking-tight text-[#0B192C]">WindyTech</span>
+                    <span class="block text-[10px] font-bold uppercase tracking-widest text-teal-700">WT POS · Gestión Administrativa</span>
+                </div>
+            </div>
+        </a>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <button id="btn-sound" type="button" onclick="toggleSound()"
+                    class="px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white border border-teal-100 shadow-sm text-xs font-semibold text-slate-700 flex items-center gap-2 transition-all cursor-pointer">
+                <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4 text-teal-600"></i>
+                <span class="hidden sm:inline" id="sound-label">Sonido Activo</span>
+            </button>
+
+            <a href="https://windytech.store/registro" target="_blank" rel="noopener noreferrer"
+               class="px-4 py-2 rounded-xl bg-[#0B192C] hover:bg-teal-900 text-white text-xs sm:text-sm font-bold shadow-md shadow-slate-900/15 transition-all flex items-center gap-1.5">
+                <span>Empezar gratis</span>
+                <i data-lucide="arrow-up-right" class="w-4 h-4 text-emerald-400"></i>
+            </a>
+        </div>
+    </header>
+
+    <!-- Sección Principal Hero + Escenario 3D Interactivo -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 py-4 lg:py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+
+        <!-- Columna Izquierda: Propuesta de Valor & Controles Interactivos -->
+        <div class="lg:col-span-5 space-y-5 z-10">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-teal-200 shadow-sm">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                <span class="text-xs font-extrabold tracking-wide uppercase text-teal-900">
+                    WT POS · De la venta al cierre en un solo lugar
+                </span>
+            </div>
+
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0B192C] leading-[1.12]">
+                Cada venta ordena tu <span class="text-transparent bg-clip-text bg-gradient-to-r from-teal-700 via-emerald-500 to-teal-500">inventario, factura y caja</span>.
+            </h1>
+
+            <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                Experimenta el terminal <strong class="text-[#0B192C]">WT POS de WindyTech</strong> en 3D: registra un cobro con NFC, chip o QR y observa cómo se descuenta el stock, se emite la factura en bolívares o dólares y el movimiento queda listo para el cierre de caja y los reportes.
+            </p>
+
+            <!-- Panel Interactivo de Simulación de Gestión -->
+            <div class="bg-white/95 backdrop-blur-xl rounded-3xl p-5 shadow-xl shadow-teal-950/5 border border-teal-100/80 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-teal-800 flex items-center gap-1.5">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4 text-emerald-600"></i>
+                        Simulador de gestión en vivo
+                    </span>
+                    <span id="live-invoice-badge" class="text-xs font-mono-receipt font-bold px-2.5 py-0.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200">
+                        #WT-00482
+                    </span>
+                </div>
+
+                <!-- Botones rápidos para añadir productos -->
+                <div>
+                    <span class="block text-xs font-bold text-slate-500 mb-2">Agrega artículos: stock y factura se actualizan solos</span>
+                    <div id="catalog-buttons" class="flex flex-wrap gap-2">
+                        <!-- Renderizado dinámico por JS -->
+                    </div>
+                </div>
+
+                <!-- Selector de método de pago -->
+                <div class="pt-1">
+                    <span class="block text-xs font-bold text-slate-500 mb-2">Método de cobro (se registra en caja):</span>
+                    <div class="grid grid-cols-3 gap-2" id="payment-methods">
+                        <button type="button" data-method="NFC Apple/Google Pay" onclick="setPaymentMethod(this)"
+                                class="pay-method-btn active px-3 py-2 rounded-xl border-2 border-teal-700 bg-teal-50 text-teal-900 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                            <i data-lucide="wifi" class="w-3.5 h-3.5 rotate-90"></i> NFC Pay
+                        </button>
+                        <button type="button" data-method="Débito Chip EMV" onclick="setPaymentMethod(this)"
+                                class="pay-method-btn px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                            <i data-lucide="cpu" class="w-3.5 h-3.5"></i> Débito Chip
+                        </button>
+                        <button type="button" data-method="Código QR Dinámico" onclick="setPaymentMethod(this)"
+                                class="pay-method-btn px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Pago QR
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Botón Principal de Acción + Reinicio -->
+                <div class="pt-2 flex flex-col sm:flex-row gap-3">
+                    <button id="btn-print-main" type="button" onclick="triggerPrintSequence()"
+                            class="flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-teal-700 via-emerald-600 to-teal-600 hover:from-teal-800 hover:to-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-xl shadow-teal-700/30 hover:shadow-teal-700/45 transition-all active:scale-[0.98] flex items-center justify-center gap-2.5 cursor-pointer">
+                        <i data-lucide="credit-card" class="w-5 h-5"></i>
+                        <span id="btn-print-text">Cobrar con NFC y registrar</span>
+                    </button>
+
+                    <button type="button" onclick="resetDemoCart()" title="Reiniciar carrito"
+                            class="py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Reiniciar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Indicadores clave -->
+            <div class="grid grid-cols-3 gap-3 pt-1">
+                <div class="bg-white/85 backdrop-blur-sm rounded-2xl p-3 border border-teal-100/80 shadow-sm">
+                    <div class="text-lg font-extrabold text-teal-800">0.4s</div>
+                    <div class="text-[11px] font-medium text-slate-500">Impresión térmica HD</div>
+                </div>
+                <div class="bg-white/85 backdrop-blur-sm rounded-2xl p-3 border border-teal-100/80 shadow-sm">
+                    <div class="text-lg font-extrabold text-emerald-600">Bs · USD</div>
+                    <div class="text-[11px] font-medium text-slate-500">Facturación dual</div>
+                </div>
+                <div class="bg-white/85 backdrop-blur-sm rounded-2xl p-3 border border-teal-100/80 shadow-sm">
+                    <div class="text-lg font-extrabold text-amber-600">100%</div>
+                    <div class="text-[11px] font-medium text-slate-500">Cierre de caja diario</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Escenario 3D WebGL (Three.js) -->
+        <div class="lg:col-span-7 flex flex-col items-center justify-center relative">
+
+            <!-- Pill superior de estado en vivo -->
+            <div class="mb-2 px-4 py-1.5 rounded-full bg-[#0B192C]/95 backdrop-blur-md text-white text-xs font-medium shadow-lg flex items-center gap-2 z-20 border border-teal-500/30">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="status-text">Arrastra para rotar 360° • Cobra o haz clic en el POS</span>
+            </div>
+
+            <!-- Contenedor del Canvas WebGL 3D libre en pantalla -->
+            <div id="webgl-container" class="relative w-full h-[540px] sm:h-[640px] lg:h-[680px] flex items-center justify-center overflow-visible">
+                <canvas id="pos-webgl-canvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <!-- Controles de Vista 3D -->
+            <div class="mt-2 flex flex-wrap items-center justify-center gap-2 z-20">
+                <button type="button" onclick="setCameraPreset('hero')"
+                        class="px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white border border-teal-100 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i data-lucide="box" class="w-3.5 h-3.5 text-teal-600"></i> Vista 3D
+                </button>
+                <button type="button" onclick="setCameraPreset('front')"
+                        class="px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white border border-teal-100 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-600"></i> Frontal
+                </button>
+                <button type="button" onclick="setCameraPreset('ticket')"
+                        class="px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white border border-teal-100 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i data-lucide="receipt" class="w-3.5 h-3.5 text-amber-600"></i> Detalle Ticket
+                </button>
+                <button type="button" onclick="setCameraPreset('back')"
+                        class="px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white border border-teal-100 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-teal-700"></i> Trasera Láser
+                </button>
+                <button id="btn-auto-orbit" type="button" onclick="toggleAutoOrbit()"
+                        class="px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white border border-teal-100 shadow-sm text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-all cursor-pointer">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-teal-600"></i> Órbita 360°
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Visión y Misión del sistema -->
+    <section class="w-full max-w-7xl mx-auto px-4 sm:px-8 pb-4 grid grid-cols-1 md:grid-cols-3 gap-4 relative z-10">
+        <div class="bg-white/85 backdrop-blur-sm rounded-3xl p-6 border border-teal-100/80 shadow-sm md:col-span-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-widest text-teal-700">Visión</span>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-[#0B192C] mt-2">Ordenar la operación de cada comercio venezolano.</h2>
+            <p class="text-slate-600 text-sm mt-2 leading-relaxed">
+                Ser la plataforma administrativa de referencia para las PyMEs: que ningún negocio dependa de cuadernos u hojas sueltas para saber cuánto vendió, qué inventario le queda y cómo cerró su caja. Un sistema claro, accesible y preparado para la realidad cambiante del país.
+            </p>
+        </div>
+        <div class="bg-[#0B192C] rounded-3xl p-6 text-white shadow-xl shadow-slate-900/20">
+            <span class="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400">Misión</span>
+            <h2 class="font-display text-xl font-extrabold mt-2">Vender, facturar y cerrar en un solo flujo.</h2>
+            <p class="text-slate-300 text-sm mt-2 leading-relaxed">
+                Unir punto de venta, inventario, facturación dual, caja y reportes en una sola herramienta confiable, con roles por puesto y datos en tiempo real para decidir mejor cada día.
+            </p>
+            <a href="https://windytech.store/registro" target="_blank" rel="noopener noreferrer"
+               class="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-400 hover:text-emerald-300 transition-colors">
+                Crear mi cuenta <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- Pie de Página -->
+    <footer class="w-full max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 border-t border-teal-900/10 gap-2">
+        <div class="flex items-center gap-2">
+            <span class="font-bold text-[#0B192C]">WindyTech · WT POS</span>
+            <span>— Plataforma administrativa: ventas, inventario, facturación y caja</span>
+        </div>
+        <div>
+            Haz clic sobre el ticket impreso en 3D para arrancarlo • <a href="https://windytech.store/landing" class="font-semibold text-teal-700 hover:underline">Conoce el sistema</a>
+        </div>
+    </footer>
+
+    <!-- Lógica Completa: Audio Sintetizado, Texturas HD en Tiempo Real y Escena WebGL Three.js -->
+    <script>
+        lucide.createIcons();
+
+        // =========================================================
+        // 1. SINTETIZADOR DE SONIDO (WEB AUDIO API)
+        // =========================================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const label = document.getElementById('sound-label');
+            if (soundEnabled) {
+                icon.setAttribute('data-lucide', 'volume-2');
+                label.textContent = 'Sonido Activo';
+                playBeepSound(880, 0.08);
+            } else {
+                icon.setAttribute('data-lucide', 'volume-x');
+                label.textContent = 'Silenciado';
+            }
+            lucide.createIcons();
+        }
+
+        function playBeepSound(freq = 1046, duration = 0.1) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playPrinterSound(durationSec = 0.9) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const bufferSize = Math.floor(ctx.sampleRate * durationSec);
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const pulse = Math.sin(i * 0.16) > 0 ? 1 : 0.35;
+                    data[i] = (Math.random() * 2 - 1) * 0.09 * pulse;
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1650, ctx.currentTime);
+                filter.Q.setValueAtTime(2.6, ctx.currentTime);
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.24, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + durationSec);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                noise.start();
+            } catch (e) {}
+        }
+
+        function playPaperTearSound() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const bufferSize = Math.floor(ctx.sampleRate * 0.22);
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+                }
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.setValueAtTime(2400, ctx.currentTime);
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.26, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.22);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                noise.start();
+            } catch (e) {}
+        }
+
+        // =========================================================
+        // 2. ESTADO DEL CARRITO Y RENDERIZADO DE TEXTURAS HD
+        // =========================================================
+        const catalog = [
+            { id: 'cafe', name: 'Café Specialty', price: 4.50, emoji: '☕' },
+            { id: 'donut', name: 'Donut Glaseado', price: 3.20, emoji: '🍩' },
+            { id: 'auris', name: 'Audífonos Pro', price: 29.90, emoji: '🎧' },
+            { id: 'cloud', name: 'Plan Cloud 1TB', price: 12.00, emoji: '☁️' },
+            { id: 'burger', name: 'Burger Trufa', price: 11.50, emoji: '🍔' }
+        ];
+
+        let cart = [
+            { ...catalog[0], qty: 2 },
+            { ...catalog[1], qty: 1 },
+            { ...catalog[3], qty: 1 }
+        ];
+
+        let paymentMethod = 'NFC Apple/Google Pay';
+        let ticketNumber = 482;
+
+        // Estados de animación 3D
+        let isPrinting = false;
+        let isPrinted = false;
+        let isTearing = false;
+        let isTappingCard = false;
+        let cardInteractionMode = 'nfc'; // 'nfc' | 'chip' | 'qr'
+        let cardTapProgress = 0;      // 0 = fuera de escena, 1 = en contacto/insertada
+        let digitalSlideProgress = 0; // 0 = en pantalla, 1 = subió dentro de la ranura
+        let paperEmergeProgress = 0;  // 0 = dentro del POS, 1 = ticket completamente fuera
+        let paperTearProgress = 0;    // 0 = normal, 1 = arrancado hacia arriba
+        let nfcGlowIntensity = 0;
+        let chipSlotLedMesh = null;
+
+        function setStatus(text, dotColorClass = 'bg-emerald-400') {
+            document.getElementById('status-text').textContent = text;
+            document.getElementById('status-dot').className = `w-2 h-2 rounded-full ${dotColorClass}`;
+        }
+
+        function renderCatalogButtons() {
+            const container = document.getElementById('catalog-buttons');
+            container.innerHTML = catalog.map(item => {
+                const inCart = cart.find(c => c.id === item.id);
+                const qtyBadge = inCart ? `<span class="ml-1 px-1.5 py-0.2 bg-teal-700 text-white rounded-full text-[10px]">${inCart.qty}</span>` : '';
+                return `
+                    <button type="button" onclick="addProduct('${item.id}')"
+                            class="px-3 py-1.5 rounded-xl bg-teal-50/70 hover:bg-teal-100 border border-teal-200/80 text-xs font-bold text-[#0B192C] flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer">
+                        <span>${item.emoji}</span>
+                        <span>${item.name}</span>
+                        <span class="text-teal-700 font-semibold">$${item.price.toFixed(2)}</span>
+                        ${qtyBadge}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function addProduct(id) {
+            if (isPrinted && !isPrinting) {
+                paperEmergeProgress = 0;
+                paperTearProgress = 0;
+                isPrinted = false;
+                updateMainActionLabel();
+            }
+            playBeepSound(920, 0.06);
+            const product = catalog.find(p => p.id === id);
+            const existing = cart.find(c => c.id === id);
+            if (existing) existing.qty += 1;
+            else cart.push({ ...product, qty: 1 });
+
+            redrawScreenTexture();
+            redrawReceiptTexture();
+            renderCatalogButtons();
+            setStatus(`Añadido: ${product.name} · stock y factura actualizados`, 'bg-emerald-500');
+        }
+
+        function updateMainActionLabel() {
+            const labelEl = document.getElementById('btn-print-text');
+            if (!labelEl) return;
+            if (paymentMethod.includes('Chip')) {
+                labelEl.textContent = 'Cobrar con chip y registrar';
+            } else if (paymentMethod.includes('QR')) {
+                labelEl.textContent = 'Cobrar con QR y registrar';
+            } else {
+                labelEl.textContent = 'Cobrar con NFC y registrar';
+            }
+        }
+
+        function resetDemoCart() {
+            paperEmergeProgress = 0;
+            paperTearProgress = 0;
+            digitalSlideProgress = 0;
+            isPrinted = false;
+            isPrinting = false;
+            isTappingCard = false;
+            cardTapProgress = 0;
+            updateMainActionLabel();
+
+            cart = [
+                { ...catalog[0], qty: 2 },
+                { ...catalog[1], qty: 1 },
+                { ...catalog[3], qty: 1 }
+            ];
+            playBeepSound(660, 0.08);
+            redrawScreenTexture();
+            redrawReceiptTexture();
+            renderCatalogButtons();
+            setStatus('Gestión reiniciada a valores iniciales', 'bg-cyan-400');
+        }
+
+        function setPaymentMethod(btn) {
+            document.querySelectorAll('.pay-method-btn').forEach(b => {
+                b.classList.remove('border-2', 'border-teal-700', 'bg-teal-50', 'text-teal-900');
+                b.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+            });
+            btn.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-700');
+            btn.classList.add('border-2', 'border-teal-700', 'bg-teal-50', 'text-teal-900');
+
+            paymentMethod = btn.getAttribute('data-method');
+            updateMainActionLabel();
+            playBeepSound(1040, 0.07);
+            redrawScreenTexture();
+            redrawReceiptTexture();
+            if (paymentMethod.includes('Chip')) {
+                setStatus('Modo Chip EMV: el cobro se registrará en caja', 'bg-amber-400');
+            } else if (paymentMethod.includes('NFC')) {
+                setStatus('Modo NFC: lector activo en la parte superior del terminal', 'bg-emerald-400');
+            } else {
+                setStatus('Modo QR: escaneo con smartphone WindyPay', 'bg-cyan-400');
+            }
+        }
+
+        function getTotals() {
+            const subtotal = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
+            const tax = subtotal * 0.16;
+            const total = subtotal + tax;
+            return { subtotal, tax, total };
+        }
+
+        function roundRectPath(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        }
+
+        // Canvas 2D para la Pantalla Táctil HD del WT POS
+        const screenCanvas = document.createElement('canvas');
+        screenCanvas.width = 512;
+        screenCanvas.height = 840;
+        const screenCtx = screenCanvas.getContext('2d');
+        let screenTexture = null;
+
+        function redrawScreenTexture() {
+            const W = screenCanvas.width;
+            const H = screenCanvas.height;
+            const { tax, total } = getTotals();
+            const invoiceStr = `#WT-00${ticketNumber}`;
+            document.getElementById('live-invoice-badge').textContent = invoiceStr;
+
+            // Fondo oscuro degradado corporativo WindyTech
+            const bgGrad = screenCtx.createLinearGradient(0, 0, W, H);
+            bgGrad.addColorStop(0, '#071526');
+            bgGrad.addColorStop(0.55, '#0B2B3C');
+            bgGrad.addColorStop(1, '#0F4C5C');
+            screenCtx.fillStyle = bgGrad;
+            screenCtx.fillRect(0, 0, W, H);
+
+            // Barra de estado superior
+            screenCtx.fillStyle = '#34D399';
+            screenCtx.beginPath();
+            screenCtx.arc(42, 46, 7, 0, Math.PI * 2);
+            screenCtx.fill();
+
+            screenCtx.fillStyle = '#FFFFFF';
+            screenCtx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+            screenCtx.fillText('WT POS • GESTIÓN', 62, 54);
+
+            screenCtx.fillStyle = 'rgba(255,255,255,0.75)';
+            screenCtx.font = '600 20px "JetBrains Mono", monospace';
+            screenCtx.textAlign = 'right';
+            screenCtx.fillText('11:27', W - 36, 54);
+            screenCtx.textAlign = 'left';
+
+            // Tarjeta de factura digital que se desliza hacia arriba al imprimir
+            const slideOffsetY = -digitalSlideProgress * 640;
+            const cardAlpha = Math.max(0, 1 - digitalSlideProgress * 1.15);
+
+            screenCtx.save();
+            screenCtx.globalAlpha = cardAlpha;
+            screenCtx.translate(0, slideOffsetY);
+
+            roundRectPath(screenCtx, 28, 86, W - 56, 610, 32);
+            const cardGrad = screenCtx.createLinearGradient(0, 86, 0, 696);
+            cardGrad.addColorStop(0, 'rgba(45, 212, 191, 0.22)');
+            cardGrad.addColorStop(1, 'rgba(11, 25, 44, 0.72)');
+            screenCtx.fillStyle = cardGrad;
+            screenCtx.fill();
+            screenCtx.lineWidth = 2;
+            screenCtx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+            screenCtx.stroke();
+
+            screenCtx.fillStyle = '#34D399';
+            screenCtx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+            screenCtx.fillText('FACTURA + MOVIMIENTO DE CAJA', 54, 134);
+
+            screenCtx.fillStyle = '#FFFFFF';
+            screenCtx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+            screenCtx.fillText(invoiceStr, 54, 178);
+
+            roundRectPath(screenCtx, W - 175, 138, 120, 40, 14);
+            screenCtx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+            screenCtx.fill();
+            screenCtx.fillStyle = '#6EE7B7';
+            screenCtx.font = '800 16px "Plus Jakarta Sans", sans-serif';
+            screenCtx.textAlign = 'center';
+            screenCtx.fillText(isPrinting ? 'IMPRIMIENDO' : 'REGISTRADA', W - 115, 164);
+            screenCtx.textAlign = 'left';
+
+            // Listado de productos en pantalla
+            let yPos = 240;
+            cart.slice(0, 5).forEach(item => {
+                screenCtx.fillStyle = '#F8FAFC';
+                screenCtx.font = '600 22px "Inter", sans-serif';
+                const label = `${item.qty}× ${item.name}`;
+                screenCtx.fillText(label.length > 20 ? label.slice(0, 19) + '…' : label, 54, yPos);
+
+                screenCtx.fillStyle = '#A7F3D0';
+                screenCtx.font = '700 22px "JetBrains Mono", monospace';
+                screenCtx.textAlign = 'right';
+                screenCtx.fillText(`$${(item.price * item.qty).toFixed(2)}`, W - 54, yPos);
+                screenCtx.textAlign = 'left';
+
+                screenCtx.strokeStyle = 'rgba(255,255,255,0.1)';
+                screenCtx.beginPath();
+                screenCtx.moveTo(54, yPos + 16);
+                screenCtx.lineTo(W - 54, yPos + 16);
+                screenCtx.stroke();
+
+                yPos += 56;
+            });
+
+            // Resumen inferior dentro de la tarjeta digital
+            screenCtx.strokeStyle = 'rgba(255,255,255,0.2)';
+            screenCtx.beginPath();
+            screenCtx.moveTo(54, 574);
+            screenCtx.lineTo(W - 54, 574);
+            screenCtx.stroke();
+
+            screenCtx.fillStyle = 'rgba(255,255,255,0.68)';
+            screenCtx.font = '600 18px "Inter", sans-serif';
+            screenCtx.fillText(paymentMethod.split(' ')[0].toUpperCase(), 54, 610);
+            screenCtx.textAlign = 'right';
+            screenCtx.fillText(`IVA $${tax.toFixed(2)}`, W - 54, 610);
+            screenCtx.textAlign = 'left';
+
+            screenCtx.fillStyle = '#A7F3D0';
+            screenCtx.font = '600 16px "Inter", sans-serif';
+            screenCtx.fillText('✓ Stock descontado · Caja actualizada', 54, 638);
+
+            screenCtx.fillStyle = '#FFFFFF';
+            screenCtx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+            screenCtx.fillText('Total de la venta', 54, 672);
+
+            screenCtx.fillStyle = '#FDE047';
+            screenCtx.font = '800 42px "Plus Jakarta Sans", sans-serif';
+            screenCtx.textAlign = 'right';
+            screenCtx.fillText(`$${total.toFixed(2)}`, W - 54, 676);
+            screenCtx.textAlign = 'left';
+
+            screenCtx.restore();
+
+            // Botón táctil inferior fijo en la pantalla del terminal
+            roundRectPath(screenCtx, 28, 718, W - 56, 74, 24);
+            const btnGrad = screenCtx.createLinearGradient(28, 718, W - 28, 792);
+            if (isTappingCard) {
+                btnGrad.addColorStop(0, '#FACC15');
+                btnGrad.addColorStop(1, '#F59E0B');
+            } else {
+                btnGrad.addColorStop(0, '#34D399');
+                btnGrad.addColorStop(1, '#14B8A6');
+            }
+            screenCtx.fillStyle = btnGrad;
+            screenCtx.fill();
+
+            screenCtx.font = '800 23px "Plus Jakarta Sans", sans-serif';
+            screenCtx.fillStyle = '#06201A';
+            screenCtx.textAlign = 'center';
+            let screenBtnLabel = '💳 COBRAR Y REGISTRAR';
+            if (isTappingCard) {
+                screenBtnLabel = cardInteractionMode === 'chip'
+                    ? '🔌 LEYENDO CHIP EMV...'
+                    : cardInteractionMode === 'qr'
+                        ? '📱 ESCANEANDO QR...'
+                        : '📡 LEYENDO TARJETA NFC...';
+            } else if (isPrinting) {
+                screenBtnLabel = '⬆ ENVIANDO A IMPRESIÓN...';
+            } else if (paymentMethod.includes('Chip')) {
+                screenBtnLabel = '🔌 INSERTAR DÉBITO CHIP';
+            } else if (paymentMethod.includes('QR')) {
+                screenBtnLabel = '📱 COBRAR CON CÓDIGO QR';
+            }
+            screenCtx.fillText(screenBtnLabel, W / 2, 763);
+            screenCtx.textAlign = 'left';
+
+            // Barra de gestos inferior
+            roundRectPath(screenCtx, W / 2 - 65, 812, 130, 8, 4);
+            screenCtx.fillStyle = 'rgba(255,255,255,0.45)';
+            screenCtx.fill();
+
+            if (screenTexture) screenTexture.needsUpdate = true;
+        }
+
+        // Canvas 2D para el Ticket Térmico Impreso (Alto Contraste Negro Puro sobre Blanco Puro)
+        const receiptCanvas = document.createElement('canvas');
+        receiptCanvas.width = 512;
+        receiptCanvas.height = 760;
+        const receiptCtx = receiptCanvas.getContext('2d');
+        let receiptTexture = null;
+
+        function redrawReceiptTexture() {
+            const W = receiptCanvas.width;
+            const H = receiptCanvas.height;
+            const { subtotal, tax, total } = getTotals();
+
+            receiptCtx.clearRect(0, 0, W, H);
+
+            // Papel blanco puro (#FFFFFF) con dientes superiores e inferiores y contorno negro nítido
+            receiptCtx.fillStyle = '#FFFFFF';
+            receiptCtx.strokeStyle = '#000000';
+            receiptCtx.lineWidth = 4;
+            receiptCtx.beginPath();
+            const teeth = 24;
+            const step = W / teeth;
+            receiptCtx.moveTo(2, 18);
+            for (let i = 0; i < teeth; i++) {
+                receiptCtx.lineTo(i * step + step * 0.5, 4);
+                receiptCtx.lineTo((i + 1) * step, 18);
+            }
+            receiptCtx.lineTo(W - 2, H - 18);
+            for (let i = teeth; i > 0; i--) {
+                receiptCtx.lineTo(i * step - step * 0.5, H - 4);
+                receiptCtx.lineTo((i - 1) * step, H - 18);
+            }
+            receiptCtx.closePath();
+            receiptCtx.fill();
+            receiptCtx.stroke();
+
+            // Franja negra superior invertida
+            receiptCtx.fillStyle = '#000000';
+            receiptCtx.fillRect(24, 34, W - 48, 56);
+
+            receiptCtx.fillStyle = '#FFFFFF';
+            receiptCtx.font = '900 28px "Plus Jakarta Sans", sans-serif';
+            receiptCtx.textAlign = 'center';
+            receiptCtx.fillText('WT POS • WINDYTECH', W / 2, 71);
+
+            receiptCtx.fillStyle = '#000000';
+            receiptCtx.font = '700 17px "JetBrains Mono", monospace';
+            receiptCtx.fillText('windytech.store • RIF J-409218', W / 2, 118);
+            receiptCtx.fillText(`08/12/2026 • TICKET #WT-00${ticketNumber}`, W / 2, 144);
+
+            // Línea divisoria punteada gruesa
+            receiptCtx.strokeStyle = '#000000';
+            receiptCtx.lineWidth = 3;
+            receiptCtx.setLineDash([8, 6]);
+            receiptCtx.beginPath();
+            receiptCtx.moveTo(28, 166);
+            receiptCtx.lineTo(W - 28, 166);
+            receiptCtx.stroke();
+            receiptCtx.setLineDash([]);
+
+            // Artículos del ticket en tinta negra pura
+            let yPos = 212;
+            cart.slice(0, 5).forEach(item => {
+                receiptCtx.textAlign = 'left';
+                receiptCtx.fillStyle = '#000000';
+                receiptCtx.font = '800 21px "JetBrains Mono", monospace';
+                const name = `${item.qty}x ${item.name.toUpperCase()}`;
+                receiptCtx.fillText(name.length > 21 ? name.slice(0, 20) + '.' : name, 28, yPos);
+
+                receiptCtx.textAlign = 'right';
+                receiptCtx.fillText(`$${(item.price * item.qty).toFixed(2)}`, W - 28, yPos);
+                yPos += 40;
+            });
+
+            // Línea punteada antes de totales
+            receiptCtx.strokeStyle = '#000000';
+            receiptCtx.lineWidth = 3;
+            receiptCtx.setLineDash([8, 6]);
+            receiptCtx.beginPath();
+            receiptCtx.moveTo(28, 430);
+            receiptCtx.lineTo(W - 28, 430);
+            receiptCtx.stroke();
+            receiptCtx.setLineDash([]);
+
+            receiptCtx.fillStyle = '#000000';
+            receiptCtx.font = '700 20px "JetBrains Mono", monospace';
+            receiptCtx.textAlign = 'left';
+            receiptCtx.fillText('SUBTOTAL', 28, 468);
+            receiptCtx.textAlign = 'right';
+            receiptCtx.fillText(`$${subtotal.toFixed(2)}`, W - 28, 468);
+
+            receiptCtx.textAlign = 'left';
+            receiptCtx.fillText('IVA (16%)', 28, 500);
+            receiptCtx.textAlign = 'right';
+            receiptCtx.fillText(`$${tax.toFixed(2)}`, W - 28, 500);
+
+            // Bloque negro de alto contraste para TOTAL
+            receiptCtx.fillStyle = '#000000';
+            receiptCtx.fillRect(24, 520, W - 48, 56);
+
+            receiptCtx.fillStyle = '#FFFFFF';
+            receiptCtx.font = '900 28px "Plus Jakarta Sans", sans-serif';
+            receiptCtx.textAlign = 'left';
+            receiptCtx.fillText('TOTAL', 38, 558);
+            receiptCtx.textAlign = 'right';
+            receiptCtx.font = '900 32px "JetBrains Mono", monospace';
+            receiptCtx.fillText(`$${total.toFixed(2)}`, W - 38, 560);
+
+            // Estado de pago aprobado + trazabilidad administrativa
+            receiptCtx.textAlign = 'center';
+            receiptCtx.fillStyle = '#000000';
+            receiptCtx.font = '800 17px "JetBrains Mono", monospace';
+            receiptCtx.fillText(`APROBADO • ${paymentMethod.toUpperCase()}`, W / 2, 608);
+            receiptCtx.font = '700 14px "JetBrains Mono", monospace';
+            receiptCtx.fillText('STOCK DESCONTADO • MOVIMIENTO EN CAJA', W / 2, 630);
+
+            // Código de barras negro sólido
+            const bars = [4, 2, 6, 2, 3, 5, 2, 4, 2, 6, 3, 2, 5, 2, 3, 4, 2, 6, 2, 4, 3, 2, 5, 3];
+            let bx = 94;
+            bars.forEach((bw, idx) => {
+                if (idx % 2 === 0) {
+                    receiptCtx.fillStyle = '#000000';
+                    receiptCtx.fillRect(bx, 642, bw * 2.5, 44);
+                }
+                bx += bw * 2.5 + 3.5;
+            });
+
+            receiptCtx.fillStyle = '#000000';
+            receiptCtx.font = '800 15px "JetBrains Mono", monospace';
+            receiptCtx.fillText('¡GRACIAS POR SU COMPRA!', W / 2, 708);
+
+            receiptCtx.font = '900 14px "Plus Jakarta Sans", sans-serif';
+            receiptCtx.fillText('✂ CLIC PARA ARRANCAR TICKET', W / 2, 732);
+            receiptCtx.textAlign = 'left';
+
+            if (receiptTexture) receiptTexture.needsUpdate = true;
+        }
+
+        // Canvas 2D para el reverso del ticket: papel blanco con marca de agua WindyTech
+        function createReceiptBackTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 760;
+            const ctx = c.getContext('2d');
+            const W = c.width;
+            const H = c.height;
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.strokeStyle = '#CBD5E1';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            const teeth = 24;
+            const step = W / teeth;
+            ctx.moveTo(2, 18);
+            for (let i = 0; i < teeth; i++) {
+                ctx.lineTo(i * step + step * 0.5, 4);
+                ctx.lineTo((i + 1) * step, 18);
+            }
+            ctx.lineTo(W - 2, H - 18);
+            for (let i = teeth; i > 0; i--) {
+                ctx.lineTo(i * step - step * 0.5, H - 4);
+                ctx.lineTo((i - 1) * step, H - 18);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Patrón diagonal de marca de agua
+            ctx.save();
+            ctx.translate(W / 2, H / 2);
+            ctx.rotate(-Math.PI / 6);
+            ctx.textAlign = 'center';
+            for (let row = -340; row <= 340; row += 120) {
+                for (let col = -300; col <= 300; col += 260) {
+                    ctx.fillStyle = 'rgba(15, 118, 110, 0.08)';
+                    ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+                    ctx.fillText('WT POS • WindyTech', col, row);
+                }
+            }
+            ctx.restore();
+
+            // Emblema central marca de agua WindyTech
+            ctx.save();
+            ctx.translate(W / 2, H / 2 - 15);
+            ctx.fillStyle = 'rgba(15, 118, 110, 0.14)';
+            ctx.font = '900 72px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('WT', -34, 0);
+
+            ctx.beginPath();
+            ctx.arc(58, -18, 22, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(234, 179, 8, 0.22)';
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(15, 118, 110, 0.22)';
+            ctx.font = '900 24px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('$', 58, -10);
+
+            ctx.fillStyle = 'rgba(11, 25, 44, 0.16)';
+            ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('WindyTech', 0, 44);
+            ctx.restore();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        // =========================================================
+        // 3. ESCENA WEBGL 3D (THREE.JS) — TERMINAL COMPACTO WT POS
+        // =========================================================
+        let scene, camera, renderer, posGroup;
+        let screenMesh, paperGroup, paperMesh, paperBackMesh, nfcBarMesh, cardGroup, phoneQrGroup, qrLaserMesh;
+        let ledMeshes = [];
+
+        let targetRotX = 0.16;
+        let targetRotY = -0.32;
+        let currentRotX = 0.16;
+        let currentRotY = -0.32;
+        let targetCamPos = new THREE.Vector3(0, 0.85, 8.8);
+        let isDragging = false;
+        let autoOrbit = false;
+        let prevPointer = { x: 0, y: 0 };
+
+        const raycaster = new THREE.Raycaster();
+        const mouseNDC = new THREE.Vector2();
+
+        function createRoundedBoxShape(w, h, r) {
+            const shape = new THREE.Shape();
+            const x = -w / 2;
+            const y = -h / 2;
+            shape.moveTo(x + r, y);
+            shape.lineTo(x + w - r, y);
+            shape.quadraticCurveTo(x + w, y, x + w, y + r);
+            shape.lineTo(x + w, y + h - r);
+            shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            shape.lineTo(x + r, y + h);
+            shape.quadraticCurveTo(x, y + h, x, y + h - r);
+            shape.lineTo(x, y + r);
+            shape.quadraticCurveTo(x, y, x + r, y);
+            return shape;
+        }
+
+        // Textura transparente con silueta original exacta para grabado láser trasero
+        function createBackLaserTextures() {
+            const c = document.createElement('canvas');
+            c.width = 768;
+            c.height = 768;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, 768, 768);
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = 768;
+            bumpCanvas.height = 768;
+            const bCtx = bumpCanvas.getContext('2d');
+            bCtx.fillStyle = '#808080';
+            bCtx.fillRect(0, 0, 768, 768);
+
+            function drawOriginalLogoPaths(targetCtx, isBump) {
+                targetCtx.save();
+                targetCtx.translate(154, 150);
+                targetCtx.scale(2.1, 2.1);
+
+                let mainFill, wingTopFill, coinFill, coinInnerStroke, coinTextFill, wordmarkFill, subFill;
+
+                if (isBump) {
+                    mainFill = '#1A1A1A';
+                    wingTopFill = '#1A1A1A';
+                    coinFill = '#121212';
+                    coinInnerStroke = '#555555';
+                    coinTextFill = '#707070';
+                    wordmarkFill = '#1A1A1A';
+                    subFill = '#262626';
+                } else {
+                    const grad = targetCtx.createLinearGradient(14, 128, 212, 4);
+                    grad.addColorStop(0, '#99F6E4');
+                    grad.addColorStop(0.55, '#D1FAE5');
+                    grad.addColorStop(1, '#FFFFFF');
+                    mainFill = grad;
+                    wingTopFill = grad;
+
+                    const coinGrad = targetCtx.createLinearGradient(142, 100, 174, 132);
+                    coinGrad.addColorStop(0, '#FEF08A');
+                    coinGrad.addColorStop(0.5, '#FACC15');
+                    coinGrad.addColorStop(1, '#CA8A04');
+                    coinFill = coinGrad;
+                    coinInnerStroke = '#FEF9C3';
+                    coinTextFill = '#0B192C';
+                    wordmarkFill = '#ECFDF5';
+                    subFill = '#A7F3D0';
+                }
+
+                // 1. Silueta exacta de la letra W
+                targetCtx.beginPath();
+                targetCtx.moveTo(14, 44);
+                targetCtx.lineTo(35, 44);
+                targetCtx.lineTo(52, 104);
+                targetCtx.lineTo(70, 44);
+                targetCtx.lineTo(88, 44);
+                targetCtx.lineTo(106, 104);
+                targetCtx.lineTo(122, 57);
+                targetCtx.bezierCurveTo(128, 55, 135, 54, 142, 54);
+                targetCtx.lineTo(116, 128);
+                targetCtx.lineTo(96, 128);
+                targetCtx.lineTo(79, 72);
+                targetCtx.lineTo(62, 128);
+                targetCtx.lineTo(42, 128);
+                targetCtx.closePath();
+                targetCtx.fillStyle = mainFill;
+                targetCtx.fill();
+
+                // 2. Ala superior aerodinámica
+                targetCtx.beginPath();
+                targetCtx.moveTo(132, 34);
+                targetCtx.bezierCurveTo(149, 12, 180, 15, 212, 4);
+                targetCtx.bezierCurveTo(205, 25, 184, 30, 159, 30);
+                targetCtx.bezierCurveTo(147, 30, 138, 32, 132, 34);
+                targetCtx.closePath();
+                targetCtx.fillStyle = wingTopFill;
+                targetCtx.fill();
+
+                // 3. Ala inferior integrada con la columna vertical de la T
+                targetCtx.beginPath();
+                targetCtx.moveTo(117, 53);
+                targetCtx.bezierCurveTo(134, 29, 168, 32, 202, 25);
+                targetCtx.bezierCurveTo(197, 44, 178, 49, 165, 49);
+                targetCtx.lineTo(165, 98);
+                targetCtx.lineTo(146, 98);
+                targetCtx.lineTo(146, 49);
+                targetCtx.bezierCurveTo(133, 49, 123, 51, 117, 53);
+                targetCtx.closePath();
+                targetCtx.fillStyle = mainFill;
+                targetCtx.fill();
+
+                // 4. Letras P O($) S
+                targetCtx.fillStyle = mainFill;
+                targetCtx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+                targetCtx.textAlign = 'left';
+                targetCtx.fillText('P', 122, 128);
+
+                targetCtx.beginPath();
+                targetCtx.arc(158, 116, 15.5, 0, Math.PI * 2);
+                targetCtx.fillStyle = coinFill;
+                targetCtx.fill();
+
+                targetCtx.beginPath();
+                targetCtx.arc(158, 116, 11.8, 0, Math.PI * 2);
+                targetCtx.strokeStyle = coinInnerStroke;
+                targetCtx.lineWidth = 1.3;
+                targetCtx.stroke();
+
+                targetCtx.fillStyle = coinTextFill;
+                targetCtx.font = '900 18px "Plus Jakarta Sans", sans-serif';
+                targetCtx.textAlign = 'center';
+                targetCtx.fillText('$', 158, 122.5);
+
+                targetCtx.fillStyle = mainFill;
+                targetCtx.font = '800 30px "Plus Jakarta Sans", sans-serif';
+                targetCtx.textAlign = 'left';
+                targetCtx.fillText('S', 177, 128);
+
+                // 5. Nombre de marca WindyTech debajo
+                targetCtx.fillStyle = wordmarkFill;
+                targetCtx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+                targetCtx.textAlign = 'center';
+                targetCtx.fillText('WindyTech', 110, 172);
+
+                // 6. Detalle técnico láser sutil
+                targetCtx.fillStyle = subFill;
+                targetCtx.font = '700 8.5px "JetBrains Mono", monospace';
+                targetCtx.fillText('WT POS S1 • LASER ENGRAVED', 110, 192);
+
+                targetCtx.restore();
+            }
+
+            drawOriginalLogoPaths(ctx, false);
+            drawOriginalLogoPaths(bCtx, true);
+
+            const colorTex = new THREE.CanvasTexture(c);
+            colorTex.encoding = THREE.sRGBEncoding;
+            colorTex.anisotropy = 8;
+
+            const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+            return { colorTex, bumpTex };
+        }
+
+        // Textura HD para la Tarjeta Contactless / Chip WindyTech
+        function createCardTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 324;
+            const ctx = c.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 512, 324);
+            grad.addColorStop(0, '#0B192C');
+            grad.addColorStop(0.55, '#0F766E');
+            grad.addColorStop(1, '#10B981');
+            roundRectPath(ctx, 0, 0, 512, 324, 24);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(430, 80, 120, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(430, 80, 175, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Chip EMV metálico dorado
+            const chipGrad = ctx.createLinearGradient(44, 110, 108, 160);
+            chipGrad.addColorStop(0, '#FEF08A');
+            chipGrad.addColorStop(0.5, '#EAB308');
+            chipGrad.addColorStop(1, '#B45309');
+            roundRectPath(ctx, 44, 110, 64, 48, 10);
+            ctx.fillStyle = chipGrad;
+            ctx.fill();
+            ctx.strokeStyle = '#78350F';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Ondas Contactless NFC
+            ctx.strokeStyle = '#A7F3D0';
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = 'round';
+            for (let r = 10; r <= 26; r += 8) {
+                ctx.beginPath();
+                ctx.arc(124, 134, r, -Math.PI / 4, Math.PI / 4);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '800 20px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText('WT PAY • INFINITE', 476, 52);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.font = '700 22px "JetBrains Mono", monospace';
+            ctx.fillText('••••  ••••  ••••  4892', 44, 214);
+
+            ctx.fillStyle = '#A7F3D0';
+            ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('TITULAR', 44, 256);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '800 17px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('CLIENTE WINDYTECH', 44, 278);
+
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.9)';
+            ctx.beginPath();
+            ctx.arc(432, 264, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.85)';
+            ctx.beginPath();
+            ctx.arc(454, 264, 18, 0, Math.PI * 2);
+            ctx.fill();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        // Textura HD para la Pantalla del Smartphone con Código QR Dinámico
+        function createPhoneQrTexture() {
+            const c = document.createElement('canvas');
+            c.width = 360;
+            c.height = 680;
+            const ctx = c.getContext('2d');
+
+            // Fondo oscuro app móvil WindyPay
+            const grad = ctx.createLinearGradient(0, 0, 360, 680);
+            grad.addColorStop(0, '#071526');
+            grad.addColorStop(1, '#0F4C5C');
+            roundRectPath(ctx, 0, 0, 360, 680, 36);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Isla dinámica superior
+            roundRectPath(ctx, 125, 22, 110, 22, 11);
+            ctx.fillStyle = '#020617';
+            ctx.fill();
+
+            // Cabecera WindyPay QR
+            ctx.fillStyle = '#34D399';
+            ctx.font = '800 18px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('WINDYPAY QR', 180, 88);
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '800 26px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Escanea para Pagar', 180, 124);
+
+            // Marco blanco del Código QR
+            roundRectPath(ctx, 52, 158, 256, 256, 24);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+
+            // Esquinas de enfoque esmeralda
+            ctx.strokeStyle = '#10B981';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(68, 174, 224, 224);
+
+            // Matriz QR determinista de alto contraste
+            const cells = 15;
+            const cellSize = 12;
+            const startX = 90;
+            const startY = 196;
+            ctx.fillStyle = '#0B192C';
+            for (let r = 0; r < cells; r++) {
+                for (let col = 0; col < cells; col++) {
+                    const isFinderTL = r < 4 && col < 4;
+                    const isFinderTR = r < 4 && col > cells - 5;
+                    const isFinderBL = r > cells - 5 && col < 4;
+                    if (isFinderTL || isFinderTR || isFinderBL) continue;
+
+                    if (((r * 7 + col * 13 + r * col) % 3) === 0) {
+                        ctx.fillRect(startX + col * cellSize, startY + r * cellSize, cellSize - 1.5, cellSize - 1.5);
+                    }
+                }
+            }
+
+            // Tres marcadores de posición QR (esquinas)
+            [[90, 196], [222, 196], [90, 328]].forEach(([fx, fy]) => {
+                ctx.fillStyle = '#0B192C';
+                ctx.fillRect(fx, fy, 46, 46);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(fx + 8, fy + 8, 30, 30);
+                ctx.fillStyle = '#0F766E';
+                ctx.fillRect(fx + 14, fy + 14, 18, 18);
+            });
+
+            // Emblema central dorado dentro del QR
+            ctx.beginPath();
+            ctx.arc(180, 286, 20, 0, Math.PI * 2);
+            ctx.fillStyle = '#FACC15';
+            ctx.fill();
+            ctx.fillStyle = '#0B192C';
+            ctx.font = '900 20px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('$', 180, 293);
+
+            // Detalle inferior en el móvil
+            roundRectPath(ctx, 52, 444, 256, 76, 18);
+            ctx.fillStyle = 'rgba(255,255,255,0.1)';
+            ctx.fill();
+            ctx.fillStyle = '#A7F3D0';
+            ctx.font = '700 14px "Inter", sans-serif';
+            ctx.fillText('TOKEN DINÁMICO CIFRADO', 180, 474);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '800 20px "JetBrains Mono", monospace';
+            ctx.fillText('WT-QR-9941-OK', 180, 502);
+
+            // Barra inferior móvil
+            roundRectPath(ctx, 125, 646, 110, 6, 3);
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.fill();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        function initWebGLScene() {
+            const container = document.getElementById('webgl-container');
+            const canvas = document.getElementById('pos-webgl-canvas');
+
+            scene = new THREE.Scene();
+
+            const width = container.clientWidth || 600;
+            const height = container.clientHeight || 560;
+            camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
+            camera.position.copy(targetCamPos);
+
+            renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                antialias: true,
+                alpha: true,
+                powerPreference: 'high-performance'
+            });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.08;
+
+            // Iluminación de estudio limpia
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.82);
+            scene.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            keyLight.position.set(4.5, 7, 6);
+            scene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x34d399, 0.42);
+            fillLight.position.set(-5, 2, 4);
+            scene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0xfacc15, 0.32);
+            rimLight.position.set(0, 5, -6);
+            scene.add(rimLight);
+
+            posGroup = new THREE.Group();
+            posGroup.position.set(0, -0.35, 0);
+            scene.add(posGroup);
+
+            // Dimensiones compactas del terminal WT POS
+            const posW = 1.92;
+            const posH = 3.44;
+            const posD = 0.28;
+
+            // 1. CHASIS UNIBODY BLANCO PERLA
+            const bodyShape = createRoundedBoxShape(posW, posH, 0.24);
+            const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+                depth: posD,
+                bevelEnabled: true,
+                bevelSegments: 8,
+                steps: 1,
+                bevelSize: 0.045,
+                bevelThickness: 0.045
+            });
+            bodyGeo.center();
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                roughness: 0.25,
+                metalness: 0.08
+            });
+            const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+            posGroup.add(bodyMesh);
+
+            // 2. CARCASA TRASERA AZUL MARINO + GRABADO LÁSER WINDYTECH
+            const backShape = createRoundedBoxShape(posW - 0.04, posH - 0.04, 0.22);
+            const backGeo = new THREE.ExtrudeGeometry(backShape, {
+                depth: 0.03,
+                bevelEnabled: true,
+                bevelSegments: 4,
+                steps: 1,
+                bevelSize: 0.02,
+                bevelThickness: 0.02
+            });
+            backGeo.center();
+            const backMat = new THREE.MeshStandardMaterial({
+                color: 0x0B192C,
+                roughness: 0.35,
+                metalness: 0.3
+            });
+            const backMesh = new THREE.Mesh(backGeo, backMat);
+            // Grabado Láser Metálico WT POS · WindyTech sin fondo sobre la carcasa trasera
+            const { colorTex: laserColorTex, bumpTex: laserBumpTex } = createBackLaserTextures();
+            const laserLogoGeo = new THREE.PlaneGeometry(1.56, 1.56);
+            const laserLogoMat = new THREE.MeshStandardMaterial({
+                map: laserColorTex,
+                bumpMap: laserBumpTex,
+                bumpScale: -0.025,
+                transparent: true,
+                alphaTest: 0.04,
+                depthWrite: false,
+                roughness: 0.25,
+                metalness: 0.85,
+                emissive: 0x34d399,
+                emissiveIntensity: 0.12,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -2
+            });
+            const laserLogoMesh = new THREE.Mesh(laserLogoGeo, laserLogoMat);
+            laserLogoMesh.rotation.y = Math.PI;
+            laserLogoMesh.position.set(0, -0.22, -(posD / 2 + 0.075));
+            posGroup.add(laserLogoMesh);
+
+            // Módulo de cámara escáner QR trasero + flash LED
+            const camRing = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.18, 0.025, 32),
+                new THREE.MeshStandardMaterial({ color: 0x07111e, metalness: 0.85, roughness: 0.2 })
+            );
+            camRing.rotation.x = Math.PI / 2;
+            camRing.position.set(0.42, 1.15, -(posD / 2 + 0.075));
+            posGroup.add(camRing);
+
+            const camLens = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.10, 0.10, 0.03, 32),
+                new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.9, roughness: 0.08 })
+            );
+            camLens.rotation.x = Math.PI / 2;
+            camLens.position.set(0.42, 1.15, -(posD / 2 + 0.077));
+            posGroup.add(camLens);
+
+            const flashLed = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.055, 0.055, 0.025, 24),
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfde047, emissiveIntensity: 0.35 })
+            );
+            flashLed.rotation.x = Math.PI / 2;
+            flashLed.position.set(0.12, 1.15, -(posD / 2 + 0.075));
+            posGroup.add(flashLed);
+
+            // 3. BISEL NEGRO FRONTAL DEL CRISTAL
+            const bezelShape = createRoundedBoxShape(posW - 0.12, posH - 0.12, 0.20);
+            const bezelGeo = new THREE.ShapeGeometry(bezelShape);
+            const bezelMat = new THREE.MeshStandardMaterial({
+                color: 0x06101c,
+                roughness: 0.16,
+                metalness: 0.2
+            });
+            const bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
+            bezelMesh.position.z = posD / 2 + 0.046;
+            posGroup.add(bezelMesh);
+
+            // 4. CÚPULA NFC SUPERIOR + 4 LEDS DE ESTADO
+            const nfcBarShape = createRoundedBoxShape(posW - 0.30, 0.28, 0.08);
+            const nfcBarGeo = new THREE.ShapeGeometry(nfcBarShape);
+            const nfcBarMat = new THREE.MeshStandardMaterial({
+                color: 0x0f766e,
+                emissive: 0x10b981,
+                emissiveIntensity: 0.28,
+                roughness: 0.2
+            });
+            nfcBarMesh = new THREE.Mesh(nfcBarGeo, nfcBarMat);
+            nfcBarMesh.position.set(0, posH / 2 - 0.28, posD / 2 + 0.048);
+            posGroup.add(nfcBarMesh);
+
+            const ledColors = [0x10b981, 0x34d399, 0xfacc15, 0x2dd4bf];
+            ledMeshes = [];
+            ledColors.forEach((col, i) => {
+                const ledGeo = new THREE.SphereGeometry(0.026, 16, 16);
+                const ledMat = new THREE.MeshStandardMaterial({
+                    color: col,
+                    emissive: col,
+                    emissiveIntensity: i < 2 ? 0.9 : 0.25
+                });
+                const led = new THREE.Mesh(ledGeo, ledMat);
+                led.position.set(-0.56 + i * 0.11, posH / 2 - 0.28, posD / 2 + 0.052);
+                posGroup.add(led);
+                ledMeshes.push(led);
+            });
+
+            // 5. PANTALLA TÁCTIL HD INTERACTIVA
+            screenTexture = new THREE.CanvasTexture(screenCanvas);
+            screenTexture.encoding = THREE.sRGBEncoding;
+            screenTexture.anisotropy = 8;
+            redrawScreenTexture();
+
+            const screenW = posW - 0.26;
+            const screenH = posH - 0.56;
+            const screenGeo = new THREE.PlaneGeometry(screenW, screenH);
+            const screenMat = new THREE.MeshBasicMaterial({ map: screenTexture });
+            screenMesh = new THREE.Mesh(screenGeo, screenMat);
+            screenMesh.position.set(0, -0.15, posD / 2 + 0.049);
+            posGroup.add(screenMesh);
+
+            // 6. BOTONES LATERALES, PUERTO USB-C, PINES POGO Y RANURA INFERIOR CHIP EMV
+            const btnMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.7, roughness: 0.3 });
+
+            const powerBtn = new THREE.Mesh(
+                new THREE.BoxGeometry(0.03, 0.24, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35 })
+            );
+            powerBtn.position.set(posW / 2 + 0.042, 0.75, 0);
+            posGroup.add(powerBtn);
+
+            const volBtn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.44, 0.08), btnMat);
+            volBtn.position.set(posW / 2 + 0.042, 0.12, 0);
+            posGroup.add(volBtn);
+
+            const usbPort = new THREE.Mesh(
+                new THREE.BoxGeometry(0.03, 0.22, 0.09),
+                new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.8 })
+            );
+            usbPort.position.set(posW / 2 + 0.04, -1.05, 0);
+            posGroup.add(usbPort);
+
+            const scanBtn = new THREE.Mesh(
+                new THREE.BoxGeometry(0.03, 0.34, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35 })
+            );
+            scanBtn.position.set(-(posW / 2 + 0.042), 0.58, 0);
+            posGroup.add(scanBtn);
+
+            // Pines Pogo magnéticos dorados en la base inferior
+            const pogoMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.85, roughness: 0.2 });
+            [-0.48, 0.48].forEach((px) => {
+                const pogo = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.02, 16), pogoMat);
+                pogo.position.set(px, -(posH / 2 + 0.042), -0.05);
+                posGroup.add(pogo);
+            });
+
+            // Ranura inferior para inserción de tarjeta de débito por chip EMV
+            const chipSlotGeo = new THREE.BoxGeometry(1.06, 0.026, 0.055);
+            const chipSlotMat = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.95 });
+            const chipSlotMesh = new THREE.Mesh(chipSlotGeo, chipSlotMat);
+            chipSlotMesh.position.set(0, -(posH / 2 + 0.042), 0.035);
+            posGroup.add(chipSlotMesh);
+
+            const chipBezelGeo = new THREE.BoxGeometry(1.14, 0.012, 0.072);
+            const chipBezelMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                emissive: 0x10b981,
+                emissiveIntensity: 0.15,
+                roughness: 0.3
+            });
+            chipSlotLedMesh = new THREE.Mesh(chipBezelGeo, chipBezelMat);
+            chipSlotLedMesh.position.set(0, -(posH / 2 + 0.036), 0.035);
+            posGroup.add(chipSlotLedMesh);
+
+            // 7. RANURA SUPERIOR DE IMPRESIÓN TÉRMICA + BARRA METÁLICA DE CORTE
+            const slotGeo = new THREE.BoxGeometry(1.38, 0.03, 0.075);
+            const slotMat = new THREE.MeshStandardMaterial({ color: 0x020617, roughness: 0.95 });
+            const slotMesh = new THREE.Mesh(slotGeo, slotMat);
+            slotMesh.position.set(0, posH / 2 + 0.042, 0);
+            posGroup.add(slotMesh);
+
+            const cutterGeo = new THREE.BoxGeometry(1.34, 0.014, 0.016);
+            const cutterMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 });
+            const cutterMesh = new THREE.Mesh(cutterGeo, cutterMat);
+            cutterMesh.position.set(0, posH / 2 + 0.046, 0.038);
+            posGroup.add(cutterMesh);
+
+            // 8. FACTURA EN PAPEL TÉRMICO 3D (FRENTE + REVERSO CON MARCA DE AGUA)
+            receiptTexture = new THREE.CanvasTexture(receiptCanvas);
+            receiptTexture.encoding = THREE.sRGBEncoding;
+            receiptTexture.anisotropy = 8;
+            redrawReceiptTexture();
+
+            const receiptBackTexture = createReceiptBackTexture();
+
+            const paperW = 1.32;
+            const paperH = 1.98;
+            const paperGeo = new THREE.PlaneGeometry(paperW, paperH, 12, 24);
+
+            const posAttr = paperGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const vy = posAttr.getY(i);
+                const t = Math.max(0, Math.min(1, (vy + paperH / 2) / paperH));
+                const bendZ = Math.pow(t, 1.85) * 0.26;
+                posAttr.setZ(i, bendZ);
+            }
+            paperGeo.computeVertexNormals();
+
+            paperGroup = new THREE.Group();
+            paperGroup.position.set(0, posH / 2 + 0.04, 0);
+            paperGroup.visible = false;
+            posGroup.add(paperGroup);
+
+            const paperFrontMat = new THREE.MeshBasicMaterial({
+                map: receiptTexture,
+                transparent: true,
+                side: THREE.FrontSide
+            });
+            paperMesh = new THREE.Mesh(paperGeo, paperFrontMat);
+            paperMesh.position.set(0, paperH / 2, 0.002);
+            paperGroup.add(paperMesh);
+
+            const paperBackGeo = new THREE.PlaneGeometry(paperW, paperH, 12, 24);
+            const backPosAttr = paperBackGeo.attributes.position;
+            for (let i = 0; i < backPosAttr.count; i++) {
+                const vy = backPosAttr.getY(i);
+                const t = Math.max(0, Math.min(1, (vy + paperH / 2) / paperH));
+                const bendZ = -Math.pow(t, 1.85) * 0.26;
+                backPosAttr.setZ(i, bendZ);
+            }
+            paperBackGeo.computeVertexNormals();
+
+            const paperBackMat = new THREE.MeshBasicMaterial({
+                map: receiptBackTexture,
+                transparent: true,
+                side: THREE.FrontSide
+            });
+            paperBackMesh = new THREE.Mesh(paperBackGeo, paperBackMat);
+            paperBackMesh.rotation.y = Math.PI;
+            paperBackMesh.position.set(0, paperH / 2, -0.002);
+            paperGroup.add(paperBackMesh);
+
+            // 9. TARJETA CONTACTLESS / CHIP 3D DE WINDYTECH
+            cardGroup = new THREE.Group();
+            cardGroup.visible = false;
+            posGroup.add(cardGroup);
+
+            const cardTex = createCardTexture();
+            const cardShape = createRoundedBoxShape(1.48, 0.94, 0.08);
+            const cardBodyGeo = new THREE.ExtrudeGeometry(cardShape, {
+                depth: 0.022,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 0.008,
+                bevelThickness: 0.008
+            });
+            cardBodyGeo.center();
+            const cardBodyMat = new THREE.MeshStandardMaterial({
+                color: 0x0B192C,
+                roughness: 0.25,
+                metalness: 0.4
+            });
+            const cardBodyMesh = new THREE.Mesh(cardBodyGeo, cardBodyMat);
+            cardGroup.add(cardBodyMesh);
+
+            const cardFrontGeo = new THREE.PlaneGeometry(1.46, 0.92);
+            const cardFrontMat = new THREE.MeshBasicMaterial({
+                map: cardTex,
+                transparent: true
+            });
+            const cardFrontMesh = new THREE.Mesh(cardFrontGeo, cardFrontMat);
+            cardFrontMesh.position.z = 0.020;
+            cardGroup.add(cardFrontMesh);
+
+            // 10. SMARTPHONE 3D CON CÓDIGO QR DINÁMICO + LÁSER ESCÁNER
+            phoneQrGroup = new THREE.Group();
+            phoneQrGroup.visible = false;
+            posGroup.add(phoneQrGroup);
+
+            const phoneShape = createRoundedBoxShape(1.18, 2.22, 0.16);
+            const phoneBodyGeo = new THREE.ExtrudeGeometry(phoneShape, {
+                depth: 0.08,
+                bevelEnabled: true,
+                bevelSegments: 4,
+                steps: 1,
+                bevelSize: 0.02,
+                bevelThickness: 0.02
+            });
+            phoneBodyGeo.center();
+            const phoneBodyMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                roughness: 0.22,
+                metalness: 0.65
+            });
+            const phoneBodyMesh = new THREE.Mesh(phoneBodyGeo, phoneBodyMat);
+            phoneQrGroup.add(phoneBodyMesh);
+
+            const phoneQrTex = createPhoneQrTexture();
+            const phoneScreenGeo = new THREE.PlaneGeometry(1.08, 2.08);
+            const phoneScreenMat = new THREE.MeshBasicMaterial({
+                map: phoneQrTex,
+                transparent: true
+            });
+            const phoneScreenMesh = new THREE.Mesh(phoneScreenGeo, phoneScreenMat);
+            phoneScreenMesh.position.z = 0.062;
+            phoneQrGroup.add(phoneScreenMesh);
+
+            // Haz láser escáner esmeralda proyectado sobre el QR
+            const laserScanGeo = new THREE.PlaneGeometry(1.16, 0.045);
+            const laserScanMat = new THREE.MeshBasicMaterial({
+                color: 0x34d399,
+                transparent: true,
+                opacity: 0.9,
+                side: THREE.DoubleSide
+            });
+            qrLaserMesh = new THREE.Mesh(laserScanGeo, laserScanMat);
+            qrLaserMesh.position.set(0, 0.15, 0.12);
+            qrLaserMesh.visible = false;
+            phoneQrGroup.add(qrLaserMesh);
+
+            // Sombra suave en el suelo
+            const shadowCanvas = document.createElement('canvas');
+            shadowCanvas.width = 256;
+            shadowCanvas.height = 256;
+            const sCtx = shadowCanvas.getContext('2d');
+            const sGrad = sCtx.createRadialGradient(128, 128, 10, 128, 128, 120);
+            sGrad.addColorStop(0, 'rgba(11, 25, 44, 0.22)');
+            sGrad.addColorStop(1, 'rgba(11, 25, 44, 0)');
+            sCtx.fillStyle = sGrad;
+            sCtx.fillRect(0, 0, 256, 256);
+
+            const shadowMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.2, 2.2),
+                new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+            );
+            shadowMesh.rotation.x = -Math.PI / 2;
+            shadowMesh.position.set(0, -2.55, 0);
+            scene.add(shadowMesh);
+
+            setupCanvasInteractions(canvas);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('webgl-container');
+            if (!container || !renderer || !camera) return;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        // =========================================================
+        // 4. SECUENCIA DE ANIMACIÓN: NFC / CHIP EMV -> FACTURA -> PAPEL
+        // =========================================================
+        function triggerPrintSequence() {
+            if (isPrinting || isTearing || isTappingCard) return;
+
+            if (isPrinted) {
+                paperEmergeProgress = 0;
+                paperTearProgress = 0;
+                isPrinted = false;
+            }
+
+            if (paymentMethod.includes('Chip')) {
+                cardInteractionMode = 'chip';
+            } else if (paymentMethod.includes('QR')) {
+                cardInteractionMode = 'qr';
+            } else {
+                cardInteractionMode = 'nfc';
+            }
+
+            if (Math.abs(targetRotY) > 1.2) {
+                targetRotY = -0.32;
+                targetRotX = cardInteractionMode === 'chip' ? -0.14 : 0.16;
+            } else if (cardInteractionMode === 'chip') {
+                targetRotX = -0.14;
+                targetCamPos.set(0, 0.25, 9.2);
+            }
+
+            isTappingCard = true;
+            cardTapProgress = 0;
+            digitalSlideProgress = 0;
+            paperEmergeProgress = 0;
+            paperTearProgress = 0;
+
+            if (cardInteractionMode === 'chip') {
+                document.getElementById('btn-print-text').textContent = 'Insertando Chip...';
+                setStatus('Insertando tarjeta de débito por chip en la ranura inferior...', 'bg-amber-400');
+            } else if (cardInteractionMode === 'qr') {
+                document.getElementById('btn-print-text').textContent = 'Escaneando QR...';
+                setStatus('Escaneando código QR dinámico desde smartphone...', 'bg-cyan-400');
+            } else {
+                document.getElementById('btn-print-text').textContent = 'Leyendo NFC...';
+                setStatus('Acercando tarjeta contactless al lector NFC superior...', 'bg-amber-400');
+            }
+            redrawScreenTexture();
+            redrawReceiptTexture();
+
+            const tapStart = performance.now();
+            const approachDuration = cardInteractionMode === 'chip' ? 680 : 580;
+            const holdDuration = cardInteractionMode === 'qr' ? 680 : (cardInteractionMode === 'chip' ? 520 : 380);
+            const retreatDuration = cardInteractionMode === 'chip' ? 520 : 420;
+            const totalTapDuration = approachDuration + holdDuration + retreatDuration;
+            let beepPlayed = false;
+
+            function stepCardTap(now) {
+                const elapsed = now - tapStart;
+
+                if (elapsed < approachDuration) {
+                    const t = elapsed / approachDuration;
+                    cardTapProgress = 1 - Math.pow(1 - t, 3);
+                } else if (elapsed < approachDuration + holdDuration) {
+                    cardTapProgress = 1;
+                    if (cardInteractionMode === 'nfc' || cardInteractionMode === 'qr') {
+                        nfcGlowIntensity = 1.8;
+                    }
+                    if (!beepPlayed) {
+                        beepPlayed = true;
+                        playBeepSound(cardInteractionMode === 'qr' ? 1320 : 1046, 0.09);
+                        setTimeout(() => playBeepSound(cardInteractionMode === 'qr' ? 1568 : 1318, 0.12), 110);
+                        setStatus(
+                            cardInteractionMode === 'chip'
+                                ? '¡Chip EMV validado! Registrando en caja e imprimiendo...'
+                                : cardInteractionMode === 'qr'
+                                    ? '¡QR escaneado! Registrando venta e imprimiendo...'
+                                    : '¡NFC aprobado! Factura digital pasando a papel...',
+                            'bg-emerald-400'
+                        );
+                    }
+                } else {
+                    const t = Math.min(1, (elapsed - approachDuration - holdDuration) / retreatDuration);
+                    cardTapProgress = 1 - t * t;
+                }
+
+                if (elapsed < totalTapDuration) {
+                    requestAnimationFrame(stepCardTap);
+                } else {
+                    isTappingCard = false;
+                    cardTapProgress = 0;
+                    if (cardInteractionMode === 'chip') {
+                        targetRotX = 0.16;
+                        targetCamPos.set(0, 0.85, 8.8);
+                    }
+                    startThermalPrintPhase();
+                }
+            }
+
+            requestAnimationFrame(stepCardTap);
+        }
+
+        function startThermalPrintPhase() {
+            isPrinting = true;
+            isPrinted = false;
+            digitalSlideProgress = 0;
+            paperEmergeProgress = 0;
+            paperTearProgress = 0;
+
+            playPrinterSound(1.25);
+
+            document.getElementById('btn-print-text').textContent = 'Registrando y facturando...';
+            setStatus('Factura digital, stock y caja actualizados. Imprimiendo ticket...', 'bg-amber-400');
+
+            redrawScreenTexture();
+            redrawReceiptTexture();
+
+            const startTime = performance.now();
+            const totalDuration = 1450;
+
+            function stepPrint(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(1, elapsed / totalDuration);
+
+                // Fase 1 (0% - 45%): La factura digital sube en pantalla
+                const digitalPhase = Math.min(1, progress / 0.45);
+                digitalSlideProgress = 1 - Math.pow(1 - digitalPhase, 3);
+
+                // Fase 2 (25% - 100%): El papel térmico emerge por la ranura superior
+                const paperPhase = Math.max(0, Math.min(1, (progress - 0.25) / 0.75));
+                paperEmergeProgress = 1 - Math.pow(1 - paperPhase, 2.5);
+
+                redrawScreenTexture();
+
+                if (progress < 1) {
+                    requestAnimationFrame(stepPrint);
+                } else {
+                    isPrinting = false;
+                    isPrinted = true;
+                    document.getElementById('btn-print-text').textContent = 'Registrar otra venta';
+                    setStatus('¡Factura impresa! Haz clic en el ticket 3D para arrancarlo', 'bg-emerald-400');
+
+                    ticketNumber += 1;
+                    digitalSlideProgress = 0;
+                    redrawScreenTexture();
+                }
+            }
+
+            requestAnimationFrame(stepPrint);
+        }
+
+        function tearOrResetReceipt() {
+            if (isPrinting || isTearing || isTappingCard) return;
+
+            if (isPrinted) {
+                isTearing = true;
+                playPaperTearSound();
+                setStatus('Ticket arrancado. Movimiento listo para tu cierre de caja', 'bg-cyan-400');
+                updateMainActionLabel();
+
+                const startTime = performance.now();
+                const tearDuration = 520;
+
+                function stepTear(now) {
+                    const elapsed = now - startTime;
+                    const p = Math.min(1, elapsed / tearDuration);
+                    paperTearProgress = p * p;
+
+                    if (p < 1) {
+                        requestAnimationFrame(stepTear);
+                    } else {
+                        isTearing = false;
+                        isPrinted = false;
+                        paperEmergeProgress = 0;
+                        paperTearProgress = 0;
+                        redrawReceiptTexture();
+                    }
+                }
+
+                requestAnimationFrame(stepTear);
+            }
+        }
+
+        // =========================================================
+        // 5. INTERACCIONES 3D (ROTAR + CLIC EN PANTALLA / TICKET)
+        // =========================================================
+        function setupCanvasInteractions(canvas) {
+            let downPos = { x: 0, y: 0 };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                autoOrbit = false;
+                updateAutoOrbitBtn();
+                prevPointer = { x: e.clientX, y: e.clientY };
+                downPos = { x: e.clientX, y: e.clientY };
+                canvas.setPointerCapture(e.pointerId);
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevPointer.x;
+                const dy = e.clientY - prevPointer.y;
+                prevPointer = { x: e.clientX, y: e.clientY };
+
+                targetRotY += dx * 0.009;
+                targetRotX = Math.max(-0.55, Math.min(0.65, targetRotX + dy * 0.007));
+            });
+
+            canvas.addEventListener('pointerup', (e) => {
+                isDragging = false;
+                try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+
+                const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+                if (dist < 6) {
+                    const rect = canvas.getBoundingClientRect();
+                    mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                    mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+                    raycaster.setFromCamera(mouseNDC, camera);
+                    const targets = [screenMesh];
+                    if (paperGroup && paperGroup.visible) {
+                        targets.push(paperMesh, paperBackMesh);
+                    }
+                    const hits = raycaster.intersectObjects(targets, false);
+
+                    if (hits.length > 0) {
+                        const hitObj = hits[0].object;
+                        if (hitObj === paperMesh || hitObj === paperBackMesh) {
+                            tearOrResetReceipt();
+                        } else if (hitObj === screenMesh) {
+                            triggerPrintSequence();
+                        }
+                    }
+                }
+            });
+        }
+
+        function setCameraPreset(preset) {
+            autoOrbit = false;
+            updateAutoOrbitBtn();
+
+            if (preset === 'hero') {
+                targetRotX = 0.16;
+                targetRotY = -0.32;
+                targetCamPos.set(0, 0.85, 8.8);
+            } else if (preset === 'front') {
+                targetRotX = 0.04;
+                targetRotY = 0.0;
+                targetCamPos.set(0, 0.80, 8.5);
+            } else if (preset === 'ticket') {
+                targetRotX = 0.22;
+                targetRotY = -0.22;
+                targetCamPos.set(0, 1.55, 6.8);
+                if (!isPrinted && !isPrinting) {
+                    triggerPrintSequence();
+                }
+            } else if (preset === 'back') {
+                targetRotX = 0.08;
+                targetRotY = Math.PI - 0.18;
+                targetCamPos.set(0, 0.55, 7.6);
+                setStatus('Vista trasera: Logotipo WindyTech WT POS grabado con láser', 'bg-teal-400');
+            }
+        }
+
+        function toggleAutoOrbit() {
+            autoOrbit = !autoOrbit;
+            updateAutoOrbitBtn();
+        }
+
+        function updateAutoOrbitBtn() {
+            const btn = document.getElementById('btn-auto-orbit');
+            if (autoOrbit) {
+                btn.classList.add('bg-[#0B192C]', 'text-white', 'border-[#0B192C]');
+                btn.classList.remove('bg-white/95', 'text-slate-700');
+            } else {
+                btn.classList.remove('bg-[#0B192C]', 'text-white', 'border-[#0B192C]');
+                btn.classList.add('bg-white/95', 'text-slate-700');
+            }
+        }
+
+        function animateLoop() {
+            requestAnimationFrame(animateLoop);
+
+            if (autoOrbit && !isDragging) {
+                targetRotY += 0.008;
+            }
+
+            currentRotX += (targetRotX - currentRotX) * 0.1;
+            currentRotY += (targetRotY - currentRotY) * 0.1;
+
+            if (posGroup) {
+                const vibX = isPrinting ? Math.sin(performance.now() * 0.09) * 0.012 : 0;
+                const vibY = isPrinting ? Math.cos(performance.now() * 0.11) * 0.008 : 0;
+                const floatY = Math.sin(performance.now() * 0.002) * 0.04;
+
+                posGroup.rotation.x = currentRotX;
+                posGroup.rotation.y = currentRotY;
+                posGroup.position.set(vibX, -0.35 + floatY + vibY, 0);
+            }
+
+            if (camera) {
+                camera.position.lerp(targetCamPos, 0.08);
+                camera.lookAt(0, 0.45, 0);
+            }
+
+            // Actualizar trayectoria 3D de la tarjeta o smartphone QR según modo:
+            // 1) 'nfc': acercar frontalmente al lector NFC superior SIN colisionar con el cristal/LEDs
+            // 2) 'chip': rotar verticalmente con el chip EMV hacia arriba e insertarlo dentro de la ranura inferior
+            // 3) 'qr': acercar smartphone con código QR dinámico y escanear con haz láser verde
+            if (cardGroup && phoneQrGroup) {
+                if (!isTappingCard && cardTapProgress <= 0.005) {
+                    cardGroup.visible = false;
+                    phoneQrGroup.visible = false;
+                    if (qrLaserMesh) qrLaserMesh.visible = false;
+                } else {
+                    const p = cardTapProgress;
+
+                    if (cardInteractionMode === 'qr') {
+                        cardGroup.visible = false;
+                        phoneQrGroup.visible = true;
+
+                        phoneQrGroup.position.set(
+                            -2.35 * (1 - p) - 0.15 * p,
+                            -0.40 * (1 - p) + 0.15 * p,
+                            2.10 * (1 - p) + 0.85 * p
+                        );
+                        phoneQrGroup.rotation.set(
+                            -0.14 * p,
+                            -0.45 * (1 - p) + 0.22 * p,
+                            0.18 * (1 - p) - 0.06 * p
+                        );
+
+                        if (qrLaserMesh) {
+                            qrLaserMesh.visible = p > 0.75;
+                            const scanSweep = Math.sin(performance.now() * 0.018) * 0.36;
+                            qrLaserMesh.position.set(0, 0.15 + scanSweep, 0.12);
+                        }
+                    } else if (cardInteractionMode === 'chip') {
+                        phoneQrGroup.visible = false;
+                        if (qrLaserMesh) qrLaserMesh.visible = false;
+                        cardGroup.visible = true;
+
+                        // La tarjeta entra desde abajo inclinada y deja ~55% de su cuerpo visible fuera de la ranura inferior
+                        const startX = 0.0;
+                        const startY = -3.45;
+                        const startZ = 0.85;
+
+                        const endX = 0.0;
+                        const endY = -2.14;
+                        const endZ = 0.035;
+
+                        cardGroup.position.set(
+                            startX * (1 - p) + endX * p,
+                            startY * (1 - p) + endY * p,
+                            startZ * (1 - p) + endZ * p
+                        );
+                        cardGroup.rotation.set(
+                            -0.42 * (1 - p) - 0.08 * p,
+                            0,
+                            -Math.PI / 2
+                        );
+                    } else {
+                        phoneQrGroup.visible = false;
+                        if (qrLaserMesh) qrLaserMesh.visible = false;
+                        cardGroup.visible = true;
+
+                        cardGroup.position.set(
+                            2.25 * (1 - p) + 0.08 * p,
+                            0.65 * (1 - p) + 1.44 * p,
+                            1.85 * (1 - p) + 0.36 * p
+                        );
+                        cardGroup.rotation.set(
+                            -0.22 * p,
+                            0.48 * (1 - p) - 0.08 * p,
+                            -0.25 * (1 - p) + 0.10 * p
+                        );
+                    }
+                }
+            }
+
+            // Pulso del arco NFC, ranura Chip inferior y LEDs
+            if (nfcBarMesh) {
+                const pulse = 0.28 + Math.sin(performance.now() * 0.004) * 0.08;
+                nfcBarMesh.material.emissiveIntensity = Math.max(pulse, nfcGlowIntensity);
+                nfcGlowIntensity *= 0.92;
+            }
+            if (chipSlotLedMesh) {
+                chipSlotLedMesh.material.emissiveIntensity =
+                    (isTappingCard && cardInteractionMode === 'chip') ? 1.5 : 0.18;
+            }
+            if (ledMeshes && ledMeshes.length === 4) {
+                ledMeshes.forEach((led, idx) => {
+                    if (isTappingCard && cardTapProgress > 0.75) {
+                        led.material.emissiveIntensity = 1.6;
+                    } else {
+                        led.material.emissiveIntensity = idx < 2 ? 0.9 : 0.25;
+                    }
+                });
+            }
+
+            // Actualizar salida y arranque del ticket de papel térmico en 3D
+            if (paperGroup && paperMesh && paperBackMesh) {
+                if (paperEmergeProgress <= 0.005) {
+                    paperGroup.visible = false;
+                } else {
+                    paperGroup.visible = true;
+                    const scaleY = Math.max(0.02, paperEmergeProgress);
+                    paperGroup.scale.set(1, scaleY, 1);
+
+                    const tearLiftY = paperTearProgress * 1.65;
+                    const tearForwardZ = paperTearProgress * 0.85;
+                    paperGroup.position.set(0, 1.76 + tearLiftY, tearForwardZ);
+                    paperGroup.rotation.x = paperTearProgress * 0.42;
+
+                    const alpha = Math.max(0, 1 - paperTearProgress * 1.15);
+                    paperMesh.material.opacity = alpha;
+                    paperBackMesh.material.opacity = alpha;
+                }
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        window.onload = function () {
+            renderCatalogButtons();
+            initWebGLScene();
+            animateLoop();
+        };
+    </script>
+</body>
+</html>

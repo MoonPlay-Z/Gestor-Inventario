@@ -18,6 +18,12 @@
   to = "/sitemap.xml"
   status = 200
 
+# Landing administrativa 3D (archivo estático autónomo)
+[[redirects]]
+  from = "/landing-admin"
+  to = "/landing-admin.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
