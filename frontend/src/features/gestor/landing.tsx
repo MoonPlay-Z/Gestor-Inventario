@@ -120,7 +120,7 @@ export function Landing() {
               </Link>
             </Button>
             <Button variant="ghost" asChild>
-              <a href="/landing-admin.html">
+              <a href="/">
                 Demo 3D del terminal <ArrowRight />
               </a>
             </Button>

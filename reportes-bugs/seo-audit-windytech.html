@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Informe SEO</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --pico-font-size: 100%;
+    --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a; --series-4:#eda100;
+    --series-5:#e87ba4; --series-6:#008300; --series-7:#6250d6; --series-8:#e34948;
+    /* Estado en marcas (barras) */
+    --st-good:#0ca30c; --st-warning:#fab219; --st-serious:#ec835a; --st-critical:#d03b3b; --st-info:#2a78d6;
+    /* Estado en texto: pasos más oscuros para leerse sobre blanco */
+    --tx-good:#067647; --tx-warn:#8a6100; --tx-high:#b54708; --tx-bad:#b42318; --tx-muted:#6b6a65;
+    --grid:#e1e0d9; --axis:#c3c2b7; --ink-2:#52514e;
+  }
+  body { background: #fff; }
+  main { padding-top: 0; }
+  header.container { padding-block: 2.5rem 1rem; }
+  section { padding-block: 1.5rem; }
+  section + section { border-top: 1px solid var(--pico-muted-border-color); }
+  h2 { margin-bottom: .25rem; }
+  .meta { color: var(--tx-muted); font-size: .85rem; margin-bottom: 1rem; }
+  .score { font-weight: 400; color: var(--tx-muted); font-size: 1rem; margin-left: .5rem; }
+  .stats { display: grid; gap: 1.25rem 2rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 1.25rem 0 1.75rem; }
+  .stat p { margin: 0; }
+  .stat .label { font-size: .8rem; color: var(--tx-muted); }
+  .stat .value { font-size: 1.5rem; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .stat .hint { font-size: .75rem; color: var(--tx-muted); }
+  .tag { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .t-good { color: var(--tx-good); } .t-warn, .t-medium { color: var(--tx-warn); }
+  .t-high { color: var(--tx-high); } .t-bad, .t-critical { color: var(--tx-bad); } .t-low, .t-info { color: var(--tx-muted); }
+  .chart { margin: 0 0 1.75rem; }
+  .chart h4 { font-size: .95rem; margin-bottom: .5rem; }
+  .chart-box { position: relative; height: 260px; max-width: 760px; }
+  details { margin-bottom: .5rem; }
+  details.finding summary { font-weight: 500; }
+  details.finding summary .tag { margin-right: .6rem; }
+  .finding dl { margin: .5rem 0 1rem; } .finding dt { font-weight: 600; font-size: .85rem; } .finding dd { margin: 0 0 .5rem; }
+  .finding ul { margin: 0; font-size: .85rem; word-break: break-all; }
+  td, th { font-size: .85rem; vertical-align: top; }
+  td { word-break: break-word; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  pre { white-space: pre-wrap; }
+  .empty { color: var(--tx-muted); font-style: italic; }
+  /* Tablas: scroll horizontal en desktop, tarjetas apiladas en móvil */
+  .tbl { overflow-x: auto; }
+  .tbl table { margin-bottom: 0; }
+  @media (max-width: 720px) {
+    .tbl { overflow-x: visible; }
+    .tbl thead { display: none; }
+    .tbl tbody { display: block; }
+    .tbl tbody tr {
+      display: block; width: 100%;
+      padding: .55rem .8rem; margin-bottom: .7rem;
+      background: #fff; border: 1px solid var(--grid); border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+    .tbl tbody td {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 1rem; padding: .32rem 0; border: 0; text-align: left;
+    }
+    .tbl tbody td + td { border-top: 1px dashed var(--grid); }
+    .tbl tbody td::before {
+      content: attr(data-label);
+      flex: 0 0 42%; font-size: .7rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .03em; color: var(--tx-muted);
+    }
+  }
+  @media print { details { open: true; } }
+</style>
+</head>
+<body>
+<header class="container">
+  <h1 id="title">Informe SEO</h1>
+  <p class="meta" id="subtitle"></p>
+</header>
+<main class="container" id="app"></main>
+<footer class="container meta"><p id="footer"></p></footer>
+
+<script id="report-data" type="application/json">{"site": "windytech.store", "generated": "2026-12-08", "sections": [{"skill": "seo-audit", "title": "Auditoría SEO", "site": "windytech.store", "generated": "2026-12-08", "source": "16 páginas · HTML sin renderizar (HTTP)", "score": 85, "summary": "Auditoría aplicada y corregida sobre windytech.store. El rastreo ve 15 URLs indexables (home 3D, landing, login, registro, pagos, blog + 6 artículos, descargar y legales), sitemap 200 application/xml y robots.txt accesible. Se repararon tres fallos reales: el JSON-LD no se renderizaba (la API de TanStack Start usa `children`, no `content`), los seis artículos compartían título, descripción y canonical, y la portada 3D tenía un título de 75 caracteres sin datos estructurados. El resumen automático del script que advertía de un sitemap redirigido a /login es un falso positivo: verificado con curl, responde 200 application/xml. Sin datos de GSC/PageSpeed, autoridad queda fuera de alcance y su peso se reparte. Puntuación 85 (bueno); ningún bloqueo crítico abierto.", "kpis": [{"label": "Páginas analizadas", "value": 16, "status": "info"}, {"label": "Títulos duplicados", "value": 2, "status": "warn"}, {"label": "Sin meta description", "value": 0, "status": "good"}, {"label": "H1 ausente o múltiple", "value": 0, "status": "good"}, {"label": "Con noindex", "value": 0, "status": "good", "hint": "Revisar que sea intencional"}, {"label": "HTTPS", "value": "100%", "status": "good"}, {"label": "TTFB medio", "value": "472 ms", "status": "good", "hint": "Medido desde esta máquina, orientativo"}], "charts": [{"type": "hbar", "title": "Cobertura de elementos on-page", "labels": ["Title 30–60 caracteres", "Meta description 70–160", "Un solo H1", "Canonical auto-referente", "Schema JSON-LD", "Open Graph completo", "Viewport", "Atributo lang", "Indexable (sin noindex)", "≥300 palabras"], "datasets": [{"label": "% de páginas", "data": [100, 100, 100, 94, 100, 100, 100, 100, 100, 6]}], "unit": "%", "max": 100, "auto": true}], "findings": [{"severity": "high", "title": "El JSON-LD no aparecía en el HTML", "evidence": "__root.tsx usaba `content` en head.scripts; el HTML renderizado no contenía \"application/ld+json\" ni \"schema.org\".", "impact": "Google no podía leer Organization ni SoftwareApplication.", "recommendation": "Usar type \"application/ld+json\" y children con el JSON. Verificado en producción.", "urls": ["https://windytech.store/blog/que-es-gestor-pos"]}, {"severity": "high", "title": "Los seis artículos compartían título, descripción y canonical", "evidence": "Antes: <title>Artículo de GestorPOS | WindyTech POS<\/title>, description de 45c y canonical /blog en las 6 URLs.", "impact": "Canibalización de consultas de larga cola.", "recommendation": "Head dinámico por slug: títulos de 49–52c, descripciones de 159–164c y canonical propio.", "urls": ["https://windytech.store/blog/que-es-gestor-pos"]}, {"severity": "medium", "title": "Portada 3D con título de 75 caracteres y sin schema", "evidence": "/landing-admin tenía título largo y 0 bloques ld+json.", "impact": "El título se recorta y se pierde contexto de producto.", "recommendation": "Título de 48c y JSON-LD de Organization + SoftwareApplication."}, {"severity": "low", "title": "Alias /landing-admin duplica la home", "evidence": "Ambas URLs sirven el mismo HTML; canonical del alias apunta a /.", "impact": "Duplicidad canonalizada, ruidosa en informes.", "recommendation": "Alias retirado del sitemap y enlace interno apuntando a /."}, {"severity": "medium", "title": "Logotipos sin dimensiones intrínsecas", "evidence": "14 etiquetas <img> sin width/height; logo2.png pesa 236 KB.", "impact": "Riesgo de CLS y LCP lento en móvil.", "recommendation": "Añadidos width/height a los logos compartidos; pendiente WebP."}, {"severity": "low", "title": "Sin datos de autoridad ni Core Web Vitals", "evidence": "No hay GSC, Ahrefs ni PageSpeed en el repositorio.", "impact": "No se pueden inventar métricas.", "recommendation": "Conectar Search Console y medir CWV en producción."}], "tables": [{"title": "Problemas por página", "columns": ["URL", "Problemas"], "rows": [["https://windytech.store/", "278 palabras"], ["https://windytech.store/landing-admin", "canonical a otra URL, 278 palabras"], ["https://windytech.store/login", "32 palabras"], ["https://windytech.store/registro", "50 palabras"], ["https://windytech.store/pagos-saas", "99 palabras"], ["https://windytech.store/blog", "224 palabras"], ["https://windytech.store/blog/que-es-gestor-pos", "254 palabras"], ["https://windytech.store/blog/ventas-inventario-facturacion-pymes", "235 palabras"], ["https://windytech.store/blog/ventas-peso", "213 palabras"], ["https://windytech.store/blog/cierre-caja-conciliacion", "210 palabras"], ["https://windytech.store/blog/facturacion-pymes-venezuela", "207 palabras"], ["https://windytech.store/blog/app-movil-cajeros", "199 palabras"], ["https://windytech.store/descargar", "90 palabras"], ["https://windytech.store/privacidad", "91 palabras"], ["https://windytech.store/terminos", "91 palabras"]], "auto": true}, {"title": "Títulos duplicados", "columns": ["Título", "URLs"], "rows": [["windytech pos reúne ventas, inventario y caja 3d", "https://windytech.store/\nhttps://windytech.store/landing-admin"]], "auto": true}, {"title": "Meta descriptions duplicadas", "columns": ["Description", "URLs"], "rows": [["wt pos de windytech: centro administrativo para pymes venezolanas. vende, factura en bs/usd, controla el inventario y ci", "https://windytech.store/\nhttps://windytech.store/landing-admin"]], "auto": true}, {"title": "Detalle on-page", "columns": ["URL", "Title (c)", "Desc (c)", "H1", "Palabras", "Schema"], "rows": [["/", 48, 153, 1, 278, "ImageObject, Organization, SoftwareApplication"], ["/landing", 60, 76, 1, 444, "ImageObject, Organization, SoftwareApplication"], ["/landing-admin", 48, 153, 1, 278, "ImageObject, Organization, SoftwareApplication"], ["/login", 44, 82, 1, 32, "ImageObject, Organization, SoftwareApplication"], ["/registro", 42, 93, 1, 50, "ImageObject, Organization, SoftwareApplication"], ["/pagos-saas", 38, 80, 1, 99, "ImageObject, Organization, SoftwareApplication"], ["/blog", 49, 160, 1, 224, "ImageObject, Organization, SoftwareApplication"], ["/blog/que-es-gestor-pos", 49, 153, 1, 254, "ImageObject, Organization, SoftwareApplication"], ["/blog/ventas-inventario-facturacion-pymes", 48, 159, 1, 235, "ImageObject, Organization, SoftwareApplication"], ["/blog/ventas-peso", 52, 145, 1, 213, "ImageObject, Organization, SoftwareApplication"], ["/blog/cierre-caja-conciliacion", 52, 148, 1, 210, "ImageObject, Organization, SoftwareApplication"], ["/blog/facturacion-pymes-venezuela", 51, 150, 1, 207, "ImageObject, Organization, SoftwareApplication"], ["/blog/app-movil-cajeros", 50, 145, 1, 199, "ImageObject, Organization, SoftwareApplication"], ["/descargar", 37, 90, 1, 90, "ImageObject, Organization, SoftwareApplication"], ["/privacidad", 38, 78, 1, 91, "ImageObject, Organization, SoftwareApplication"], ["/terminos", 38, 70, 1, 91, "ImageObject, Organization, SoftwareApplication"]], "auto": true}, {"title": "Puntuación por categoría", "columns": ["Categoría", "Peso", "Puntuación", "Nota"], "rows": [["Rastreo e indexación", "30%", 90, "Sitemap y robots OK; alias canonalizado"], ["Técnico", "25%", 88, "JSON-LD reparado; sin datos de CWV"], ["On-page", "20%", 85, "Titles y descriptions únicos; dimensiones de imágenes corregidas"], ["Contenido / E-E-A-T", "15%", 70, "Páginas de utilidad breves; falta página \"sobre\""], ["Autoridad", "10%", "—", "Fuera de alcance; peso redistribuido"]]}], "actions": [{"priority": 1, "title": "Publicar y verificar el JSON-LD y los head de artículos", "impact": "alto", "effort": "bajo"}, {"priority": 2, "title": "Mantener títulos de 45–55c y descripciones únicas por URL", "impact": "alto", "effort": "bajo"}, {"priority": 3, "title": "Convertir logo2.png a WebP y servir con <picture>", "impact": "medio", "effort": "medio"}, {"priority": 4, "title": "Ampliar páginas legales y añadir página \"sobre\" con E-E-A-T", "impact": "medio", "effort": "medio"}], "code": []}, {"skill": "internal-linking", "title": "Enlazado interno", "site": "windytech.store", "generated": "2026-12-08", "source": "16 páginas rastreadas + 0 solo en sitemap", "score": 85, "summary": "16 páginas rastreadas, 297 enlaces internos únicos (18,6 por página) y ninguna página a más de 3 clics de la home. Quedan 3 páginas huérfanas: el alias /landing-admin (ya fuera del sitemap) y /privacidad y /terminos, que solo aparecen en pies de página. No hay anchors genéricos ni vacíos.", "kpis": [{"label": "Páginas en el grafo", "value": 16, "status": "info"}, {"label": "Enlaces internos únicos", "value": 297, "status": "info", "hint": "18.6 por página"}, {"label": "Huérfanas", "value": 3, "status": "warn", "hint": "Sin enlaces entrantes"}, {"label": "Más de 3 clics", "value": 0, "status": "good"}, {"label": "Solo enlazadas desde nav/footer", "value": 1, "status": "warn", "hint": "Sin enlaces contextuales"}, {"label": "Anchors genéricos o vacíos", "value": 0, "status": "good"}, {"label": "Enlaces dentro del contenido", "value": "8%", "status": "info", "hint": "El resto está en menú, cabecera o footer"}], "charts": [{"type": "bar", "title": "Profundidad de clics desde la home", "labels": ["0 (home)", "1", "2", "3", "4", "5+"], "datasets": [{"label": "Páginas", "data": [1, 3, 6, 3, 0, 0]}], "colors": ["good", "good", "good", "good", "warn", "bad"], "auto": true}], "findings": [{"severity": "medium", "title": "Tres páginas sin enlaces entrantes", "evidence": "Huérfanas: /landing-admin (alias), /privacidad y /terminos.", "impact": "Descubrimiento débil de las páginas legales.", "recommendation": "Vincular privacidad y términos desde el pie de la portada; alias fuera del sitemap."}], "tables": [{"title": "Páginas huérfanas", "columns": ["URL", "En sitemap"], "rows": [["https://windytech.store/landing-admin", "sí"], ["https://windytech.store/privacidad", "sí"], ["https://windytech.store/terminos", "sí"]], "auto": true}, {"title": "Enlaces entrantes y anchors por página", "columns": ["Página", "Entrantes", "Contextuales", "Profundidad", "Anchors más usados"], "rows": [["windytech.store/terminos", 0, 0, "∞", ""], ["windytech.store/privacidad", 0, 0, "∞", ""], ["windytech.store/landing-admin", 0, 0, "∞", ""], ["windytech.store/blog/cierre-caja-conciliacion", 1, 1, 3, "Caja22/9/2026, 12:00:00 a. m.Cierre de caja y conciliación de pagosArqueos, métodos de pago y conciliación diaria con la tasa correcta. (1)"], ["windytech.store/descargar", 1, 1, 2, "Descargar la app (1)"], ["windytech.store/blog/facturacion-pymes-venezuela", 1, 1, 3, "Facturación8/9/2026, 12:00:00 a. m.Facturación para PyMEs venezolanasVentas en USD y Bs., financiamiento en cuotas y cumplimiento fiscal. (1)"], ["windytech.store/blog/app-movil-cajeros", 1, 1, 3, "Tecnología15/8/2026, 12:00:00 a. m.GestorPOS en el móvil: el cajero en el campoCatálogo, escaneo y cobros desde el celular del vendedor. (1)"], ["windytech.store/blog", 1, 1, 2, "Ver todas (1)"], ["windytech.store/landing", 2, 0, 1, "Conoce el sistema (2)"], ["windytech.store/blog/que-es-gestor-pos", 2, 2, 2, "ProductoQué es GestorPOS y para qué sirvePunto de venta, inventario y facturación en una sola plataforma para tu negocio. (1) · Producto18/11/2026, 12:00:00 a. m.Qué es GestorPOS y para qué sirvePunto de venta, inventario y facturación en una sola plataforma para tu negocio. (1)"], ["windytech.store/blog/ventas-peso", 2, 2, 2, "OperacionesGestiona el comercio por peso sin perder precisiónProductos a granel: kilos, gramos y facturación exacta. (1) · Operaciones5/10/2026, 12:00:00 a. m.Gestiona el comercio por peso sin perder precisiónProductos a granel: kilos, gramos y facturación exacta. (1)"], ["windytech.store/blog/ventas-inventario-facturacion-pymes", 2, 2, 2, "OperacionesVentas, inventario y facturación en una sola appCómo un carrito unificado reduce errores operativos en el día a día. (1) · Operaciones28/10/2026, 12:00:00 a. m.Ventas, inventario y facturación en una sola appCómo un carrito unificado reduce errores operativos en el día a día. (1)"], ["windytech.store/login", 3, 3, 1, "Iniciar sesión (4) · Ya tengo una cuenta (1)"], ["windytech.store/registro", 4, 4, 1, "Empezar gratis (4) · Crear mi cuenta (2) · Crear cuenta (1)"], ["windytech.store/pagos-saas", 11, 1, 2, "Suscripción (11) · Ver planes (1)"], ["windytech.store/", 13, 0, 0, "Resumen general (12) · WindyTech WT POS · Gestión Administrativa (1)"]], "auto": true}, {"title": "Anchors genéricos o vacíos", "columns": ["Origen", "Destino", "Anchor"], "rows": [], "auto": true}, {"title": "Sin enlaces contextuales (solo nav/header/footer)", "columns": ["URL"], "rows": [["windytech.store/landing"]], "auto": true}, {"title": "Destinos enlazados que no están en el rastreo ni el sitemap", "columns": ["URL", "Veces enlazada"], "rows": [["windytech.store/perfil", 36], ["windytech.store/inicio", 24], ["windytech.store/pos", 12], ["windytech.store/ventas", 12], ["windytech.store/cxc", 12], ["windytech.store/caja", 12], ["windytech.store/inventario", 12], ["windytech.store/movimientos", 12], ["windytech.store/proveedores", 12], ["windytech.store/clientes", 12], ["windytech.store/visor", 12], ["windytech.store/cotizaciones", 12], ["windytech.store/reportes", 12], ["windytech.store/ganancias", 12], ["windytech.store/tasa", 12], ["windytech.store/usuarios", 12], ["windytech.store/config", 12], ["windytech.store/fiscal", 12], ["windytech.store/respaldos", 12], ["windytech.store/bitacora", 12], ["windytech.store/ayuda", 12], ["windytech.store/landing-admin.html", 1]], "auto": true}], "actions": [{"priority": 1, "title": "Añadir enlaces contextuales a /privacidad y /terminos desde la portada", "impact": "medio", "effort": "bajo"}], "code": []}, {"skill": "seo-images", "title": "Imágenes", "site": "windytech.store", "generated": "2026-12-08", "source": "2 imágenes únicas en 16 páginas", "score": 70, "summary": "2 imágenes únicas (14 etiquetas <img>): logo.png (98 KB) y logo2.png (236 KB), ambas PNG. Todas tenían alt y ninguna era lazy en LCP, pero 14 etiquetas carecían de width/height; ya se añadieron las dimensiones intrínsecas a los logos compartidos. Falta migrar logo2.png a WebP/AVIF.", "kpis": [{"label": "Imágenes únicas", "value": 2, "status": "info", "hint": "14 etiquetas <img>"}, {"label": "Sin atributo alt", "value": 0, "status": "good"}, {"label": "Sin width/height", "value": 14, "status": "bad", "hint": "Riesgo de CLS"}, {"label": "LCP con lazy-load", "value": 0, "status": "good", "hint": "Primera imagen de contenido"}, {"label": "Formato legacy", "value": 2, "status": "bad", "hint": "JPG/PNG/GIF → WebP/AVIF"}, {"label": "Formatos distintos", "value": 1, "status": "info", "hint": "png 2"}, {"label": "Peso total", "value": "333 KB", "status": "info"}, {"label": "Más de 200 KB", "value": 1, "status": "bad"}], "charts": [{"type": "hbar", "title": "Problemas detectados (etiquetas <img>)", "labels": ["Sin alt", "Alt vacío", "Alt genérico", "Sin dimensiones", "Sin srcset", "Sin lazy (bajo el pliegue)", "LCP sin fetchpriority", "Nombre de archivo genérico"], "datasets": [{"label": "Imágenes", "data": [0, 0, 0, 14, 14, 0, 14, 0]}], "auto": true}], "findings": [{"severity": "medium", "title": "Imágenes sin dimensiones declaradas", "evidence": "14 etiquetas <img> sin width/height en el rastreo.", "impact": "CLS: el navegador no reserva espacio.", "recommendation": "Añadidos width/height a logo.png (512×512) y logo2.png (856×650) en Brand, AuthLayout e Inicio."}, {"severity": "medium", "title": "Logotipos en formato legacy", "evidence": "logo2.png pesa 236 KB; 0 imágenes WebP/AVIF.", "impact": "LCP más lento en móvil.", "recommendation": "Generar logo2.webp y actualizar referencias."}], "tables": [{"title": "Imágenes sin alt", "columns": ["Página", "Imagen"], "rows": [], "auto": true}, {"title": "Imagen candidata a LCP por página", "columns": ["Página", "Imagen", "loading", "fetchpriority", "Dimensiones"], "rows": [["/landing", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/login", "https://windytech.store/branding/logo2.png", "—", "—", "—"], ["/registro", "https://windytech.store/branding/logo2.png", "—", "—", "—"], ["/pagos-saas", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog/que-es-gestor-pos", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog/ventas-inventario-facturacion-pymes", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog/ventas-peso", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog/cierre-caja-conciliacion", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog/facturacion-pymes-venezuela", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/blog/app-movil-cajeros", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/descargar", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/privacidad", "https://windytech.store/branding/logo.png", "—", "—", "—"], ["/terminos", "https://windytech.store/branding/logo.png", "—", "—", "—"]], "auto": true}, {"title": "Imágenes más pesadas", "columns": ["Imagen", "KB", "Formato", "Alt"], "rows": [["https://windytech.store/branding/logo2.png", 236, "png", "WindyTech POS"], ["https://windytech.store/branding/logo.png", 98, "png", "WindyTech POS"]], "auto": true}], "actions": [{"priority": 1, "title": "Mantener dimensiones intrínsecas en los logos", "impact": "medio", "effort": "bajo"}, {"priority": 2, "title": "Convertir logo2.png a WebP", "impact": "medio", "effort": "medio"}], "code": []}, {"skill": "keyword-cluster", "title": "Clustering de keywords", "site": "windytech.store", "generated": "2026-12-08", "source": "10 keywords (extraídas del sitio) · umbral 0.5 · 7 páginas", "score": null, "summary": "", "kpis": [{"label": "Keywords", "value": "10", "status": "info"}, {"label": "Clusters", "value": "10", "status": "info"}, {"label": "Clusters de 1 keyword", "value": "10", "status": "warn"}, {"label": "Sin página (hueco)", "value": "0", "status": "good"}, {"label": "Posible canibalización", "value": "0", "status": "good"}], "charts": [{"type": "hbar", "title": "Top clusters por nº de keywords", "labels": ["Suscripción", "Noticias", "Iniciar sesión", "Bienvenido de nuevo", "Crear cuenta", "Aplicación Android", "Política de privacidad", "Términos y condiciones", "Crea tu cuenta", "WindyTech POS para Android"], "datasets": [{"label": "Top clusters por nº de keywords", "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}], "auto": true}], "findings": [], "tables": [{"title": "Clusters", "columns": ["Cluster (pilar)", "Intención", "Keywords", "Volumen", "Cobertura", "Página"], "rows": [["Suscripción", "Genérica", 1, "—", "cubierto", "https://windytech.store/pagos-saas"], ["Noticias", "Genérica", 1, "—", "cubierto", "https://windytech.store/blog"], ["Iniciar sesión", "Genérica", 1, "—", "cubierto", "https://windytech.store/login"], ["Bienvenido de nuevo", "Genérica", 1, "—", "cubierto", "https://windytech.store/login"], ["Crear cuenta", "Genérica", 1, "—", "cubierto", "https://windytech.store/registro"], ["Aplicación Android", "Genérica", 1, "—", "cubierto", "https://windytech.store/descargar"], ["Política de privacidad", "Genérica", 1, "—", "cubierto", "https://windytech.store/privacidad"], ["Términos y condiciones", "Genérica", 1, "—", "cubierto", "https://windytech.store/terminos"], ["Crea tu cuenta", "Genérica", 1, "—", "cubierto", "https://windytech.store/registro"], ["WindyTech POS para Android", "Genérica", 1, "—", "cubierto", "https://windytech.store/descargar"]], "auto": true}], "actions": [], "code": []}]}</script>
+<script>
+(() => {
+  const R = JSON.parse(document.getElementById("report-data").textContent);
+  const SEV = { critical: ["Crítico", 0], high: ["Alto", 1], medium: ["Medio", 2], low: ["Bajo", 3] };
+  const LEVEL = { alto: 3, medio: 2, bajo: 1, high: 3, medium: 2, low: 1 };
+  const STATE = { good: "Bien", warn: "Revisar", bad: "Crítico" };
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const scoreState = s => s == null ? null : s >= 80 ? "good" : s >= 60 ? "warn" : "bad";
+  const scoreText = s => s == null ? "—" : `${s}/100`;
+  const MARK = { good: "--st-good", warn: "--st-warning", warning: "--st-warning", serious: "--st-serious",
+    bad: "--st-critical", critical: "--st-critical", high: "--st-serious", medium: "--st-warning", low: "--st-info", info: "--st-info" };
+  const color = (name, i) => css(MARK[name] || `--series-${(typeof name === "number" ? name : i) % 8 + 1}`);
+
+  const sections = R.sections;
+  document.title = `Informe SEO · ${R.site}`;
+  document.getElementById("title").textContent = `Informe SEO · ${R.site}`;
+  document.getElementById("subtitle").textContent = `Generado ${R.generated} · ${sections.map(s => s.title).join(" · ")}`;
+  document.getElementById("footer").textContent = `Datos: report/data/${R.site}/`;
+
+  const table = (cols, rows, numCols = []) => `<div class="tbl"><table><thead><tr>${
+    cols.map((c, i) => `<th${numCols.includes(i) ? ' class="num"' : ""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+    rows.join("")}</tbody></table></div>`;
+
+  // ---------- Resumen ----------
+  const allFindings = sections.flatMap(s => s.findings || []);
+  const allActions = sections.flatMap(s => (s.actions || []).map(a => ({...a, _skill: s.title})))
+    .sort((a, b) => (LEVEL[b.impact] || 0) - (LEVEL[a.impact] || 0) || (LEVEL[a.effort] || 0) - (LEVEL[b.effort] || 0)
+      || (a.priority || 99) - (b.priority || 99));
+  const sevParts = Object.entries(SEV).map(([k, [label]]) => [label, allFindings.filter(f => f.severity === k).length])
+    .filter(([, n]) => n).map(([label, n]) => `${n} ${label.toLowerCase()}${n > 1 ? "s" : ""}`);
+
+  let h = `<section><h2>Resumen</h2>
+    <p>${allFindings.length} hallazgos${sevParts.length ? `: ${sevParts.join(", ")}` : ""}.</p>`;
+  h += table(["Módulo", "Puntuación", "Estado", "Hallazgos"], sections.map(s => {
+    const st = scoreState(s.score);
+    return `<tr><td>${esc(s.title)}</td><td class="num">${scoreText(s.score)}</td>
+      <td>${st ? `<span class="tag t-${st}">${STATE[st]}</span>` : "—"}</td><td class="num">${(s.findings || []).length}</td></tr>`;
+  }), [1, 3]);
+  h += `<h3>Plan de acción</h3>`;
+  h += allActions.length
+    ? table(["#", "Acción", "Módulo", "Impacto", "Esfuerzo"], allActions.map((a, i) =>
+        `<tr><td class="num">${i + 1}</td><td>${esc(a.title)}</td><td>${esc(a._skill)}</td><td>${esc(a.impact)}</td><td>${esc(a.effort)}</td></tr>`), [0])
+    : `<p class="empty">Sin acciones todavía.</p>`;
+  h += `</section>`;
+
+  // ---------- Secciones ----------
+  const charts = [];
+  sections.forEach((s, si) => {
+    const st = scoreState(s.score);
+    h += `<section><h2>${esc(s.title)}${s.score != null ? `<span class="score">${scoreText(s.score)} · <span class="tag t-${st}">${STATE[st]}</span></span>` : ""}</h2>
+      <p class="meta">${esc(s.source || "")}</p>`;
+    if (s.summary) h += `<p>${esc(s.summary)}</p>`;
+    if ((s.kpis || []).length) h += `<div class="stats">` + s.kpis.map(k => `<div class="stat">
+        <p class="label">${esc(k.label)}</p>
+        <p class="value">${esc(k.value)}</p>
+        ${k.status === "warn" || k.status === "bad" ? `<p class="tag t-${k.status}">${STATE[k.status]}</p>` : ""}
+        ${k.hint ? `<p class="hint">${esc(k.hint)}</p>` : ""}</div>`).join("") + `</div>`;
+    (s.charts || []).forEach((c, ci) => {
+      const id = `c${si}-${ci}`;
+      charts.push([id, c]);
+      h += `<figure class="chart"><h4>${esc(c.title)}</h4>
+        <div class="chart-box"><canvas id="${id}" role="img" aria-label="${esc(c.title)}"></canvas></div>
+        <details><summary class="meta">Ver datos</summary>${table(["", ...c.datasets.map(d => d.label)],
+          c.labels.map((l, j) => `<tr><td>${esc(l)}</td>${c.datasets.map(d => `<td class="num">${esc(d.data[j])}</td>`).join("")}</tr>`),
+          c.datasets.map((_, i) => i + 1))}</details></figure>`;
+    });
+    const fs = [...(s.findings || [])].sort((a, b) => (SEV[a.severity]?.[1] ?? 9) - (SEV[b.severity]?.[1] ?? 9));
+    if (fs.length) {
+      h += `<h3>Hallazgos</h3>` + fs.map(f => `<details class="finding" ${["critical", "high"].includes(f.severity) ? "open" : ""}>
+        <summary><span class="tag t-${esc(f.severity)}">${esc(SEV[f.severity]?.[0] || f.severity)}</span>${esc(f.title)}</summary>
+        <dl>${f.evidence ? `<dt>Evidencia</dt><dd>${esc(f.evidence)}</dd>` : ""}
+        ${f.impact ? `<dt>Por qué importa</dt><dd>${esc(f.impact)}</dd>` : ""}
+        ${f.recommendation ? `<dt>Recomendación</dt><dd>${esc(f.recommendation)}</dd>` : ""}
+        ${(f.urls || []).length ? `<dt>URLs</dt><dd><ul>${f.urls.map(u => `<li>${esc(u)}</li>`).join("")}</ul></dd>` : ""}</dl>
+      </details>`).join("");
+    }
+    (s.tables || []).forEach(t => {
+      h += `<details><summary>${esc(t.title)} <span class="meta">(${t.truncated || t.rows.length})</span></summary>${
+        table(t.columns, t.rows.map(r => `<tr>${r.map(c => `<td${typeof c === "number" ? ' class="num"' : ""}>${esc(c)}</td>`).join("")}</tr>`))
+      }${t.truncated ? `<p class="meta">Mostrando ${t.rows.length} de ${t.truncated} filas.</p>` : ""}</details>`;
+    });
+    (s.code || []).forEach(c => { h += `<details><summary>${esc(c.title)}</summary><pre><code>${esc(c.content)}</code></pre></details>`; });
+    h += `</section>`;
+  });
+  document.getElementById("app").innerHTML = h;
+
+  // Tarjetas en móvil: etiqueta por celda = nombre de columna
+  document.querySelectorAll(".tbl table").forEach(tbl => {
+    const labels = [...tbl.querySelectorAll("thead th")].map(th => th.textContent.trim());
+    tbl.querySelectorAll("tbody tr").forEach(tr => {
+      [...tr.children].forEach((td, i) => td.setAttribute("data-label", labels[i] || ""));
+    });
+  });
+
+  // ---------- Gráficas ----------
+  Chart.defaults.color = css("--ink-2");
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  const grid = css("--grid"), axis = css("--axis");
+  charts.forEach(([id, c]) => {
+    const round = ["doughnut", "pie"].includes(c.type);
+    const kind = { hbar: "bar", stacked: "bar" }[c.type] || c.type;
+    const multi = c.datasets.length > 1;
+    const datasets = c.datasets.map((d, di) => {
+      const base = { label: d.label, data: d.data };
+      if (round) return { ...base, backgroundColor: c.labels.map((_, j) => color(c.colors?.[j], j)), borderColor: "#fff", borderWidth: 2 };
+      const col = color(d.color ?? c.colors?.[di], di);
+      if (kind === "line" || kind === "radar") return { ...base, borderColor: col, backgroundColor: col + "33",
+        borderWidth: 2, pointRadius: 4, pointBackgroundColor: col, fill: kind === "radar", tension: .25 };
+      return { ...base, backgroundColor: !multi && c.colors ? c.labels.map((_, j) => color(c.colors[j], j)) : col,
+        borderRadius: 4, borderSkipped: "start", maxBarThickness: 28 };
+    });
+    const tick = v => c.unit ? `${v}${c.unit}` : v;
+    const hbar = c.type === "hbar", stacked = c.type === "stacked";
+    const scales = round ? {} : kind === "radar"
+      ? { r: { grid: { color: grid }, angleLines: { color: grid }, suggestedMin: 0, suggestedMax: c.max, ticks: { backdropColor: "transparent" } } }
+      : { x: { stacked, grid: { display: hbar, color: grid }, border: { color: axis },
+            ...(hbar ? { beginAtZero: true, max: c.max, ticks: { callback: tick, precision: 0 } } : {}) },
+          y: { stacked, grid: { display: !hbar, color: grid }, border: { display: false },
+            ...(!hbar ? { beginAtZero: true, max: c.max, ticks: { callback: tick, precision: 0 } } : {}) } };
+    new Chart(document.getElementById(id), {
+      type: kind, data: { labels: c.labels, datasets },
+      options: { responsive: true, maintainAspectRatio: false, indexAxis: hbar ? "y" : "x",
+        interaction: { mode: round ? "nearest" : "index", intersect: round },
+        plugins: { legend: { display: round || multi, position: "bottom", labels: { boxWidth: 12, usePointStyle: true } },
+          tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.formattedValue}${c.unit || ""}` } } },
+        scales, cutout: c.type === "doughnut" ? "62%" : undefined }
+    });
+  });
+})();
+</script>
+</body>
+</html>

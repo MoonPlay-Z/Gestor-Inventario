@@ -173,7 +173,7 @@ export function InicioPage() {
       </div>
 
       <div className="wt-showcase">
-        <img src="/branding/logo2.png" alt="WindyTech POS" />
+        <img src="/branding/logo2.png" alt="WindyTech POS" width={856} height={650} />
       </div>
 
       <section className="wt-cards" aria-label="Accesos rápidos">

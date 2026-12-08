@@ -3414,7 +3414,7 @@ export function AuthPage({
   return (
     <div className="auth-page">
       <div className={`auth-content ${register ? "auth-content--register" : ""}`}>
-        <img src="/branding/logo2.png" alt="WindyTech POS" className="auth-brand-logo" />
+        <img src="/branding/logo2.png" alt="WindyTech POS" width={856} height={650} className="auth-brand-logo" />
         <h1>
           {expired ? "Suscripción pendiente" : register ? "Crea tu cuenta" : "Bienvenido de nuevo"}
         </h1>

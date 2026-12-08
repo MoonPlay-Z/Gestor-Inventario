@@ -116,7 +116,7 @@ export function Brand({ onClick }: { onClick?: () => void }) {
   return (
     <div className="brand">
       <Link to="/inicio" onClick={onClick} aria-label="WindyTech POS — Inicio">
-        <img src="/branding/logo.png" alt="WindyTech POS" className="brand-logo" />
+        <img src="/branding/logo.png" alt="WindyTech POS" width={512} height={512} className="brand-logo" />
       </Link>
     </div>
   );
