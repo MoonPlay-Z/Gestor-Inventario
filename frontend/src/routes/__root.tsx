@@ -117,7 +117,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     scripts: [
       {
-        content: JSON.stringify({
+        // `content` no se renderiza: TanStack Start usa `children` para el body del script.
+        type: "application/ld+json",
+        children: JSON.stringify({
           "@context": "https://schema.org",
           "@graph": [
             {

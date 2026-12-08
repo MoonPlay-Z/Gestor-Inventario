@@ -93,6 +93,50 @@ export const BLOG_ARTICLES: BlogArticle[] = [
   },
 ];
 
+/**
+ * SEO on-page por artículo. Generado siguiendo title-generator (45–55 c) y
+ * description-generator (150–160 c) del sistema de auditoría seoskills.
+ * Sin separadores, sin duplicados y con la consulta principal al inicio.
+ */
+export const BLOG_SEO: Readonly<Record<string, { title: string; description: string }>> = {
+  "que-es-gestor-pos": {
+    title: "Qué es GestorPOS y para qué sirve",
+    description:
+      "GestorPOS reúne ventas, inventario, facturación y caja en un solo flujo para tu negocio en Venezuela. Conoce cómo funciona y qué tipo de operación cubre.",
+  },
+  "ventas-inventario-facturacion-pymes": {
+    title: "Ventas, inventario y facturación",
+    description:
+      "Ventas, inventario y facturación en una sola app: cada venta descuenta el stock y genera la factura y el pago en la misma transacción. Lee cómo evitar errores.",
+  },
+  "ventas-peso": {
+    title: "Ventas por peso sin perder precisión",
+    description:
+      "Ventas por peso sin perder precisión: GestorPOS convierte la cantidad y factura el precio real por kilo. Conoce el flujo para productos a granel.",
+  },
+  "cierre-caja-conciliacion": {
+    title: "Cierre de caja y conciliación diaria",
+    description:
+      "Cierre de caja y conciliación diaria: revisa ingresos por método de pago y moneda, arqueos por turno y movimientos auditados. Cómo cuadrar cada día.",
+  },
+  "facturacion-pymes-venezuela": {
+    title: "Facturación para PyMEs en Venezuela",
+    description:
+      "Facturación para PyMEs en Venezuela: emite facturas con la tasa por empresa, pagos mixtos y cuentas por cobrar. Qué necesita tu negocio para facturar.",
+  },
+  "app-movil-cajeros": {
+    title: "App móvil para cajeros itinerantes",
+    description:
+      "App móvil para cajeros itinerantes: consulta el catálogo, escanea códigos y cobra desde el teléfono, con sincronización al volver. Cómo funciona.",
+  },
+};
+
+export const BLOG_SEO_DEFAULT = {
+  title: "Artículos de WindyTech POS sobre ventas e inventario",
+  description:
+    "Noticias y guías de WindyTech POS sobre ventas, inventario, facturación y caja para PyMEs en Venezuela. Lee nuestros artículos y aplica cada flujo a tu negocio.",
+};
+
 export function getBlogArticle(slug: string): BlogArticle | undefined {
   return BLOG_ARTICLES.find((a) => a.slug === slug);
 }
