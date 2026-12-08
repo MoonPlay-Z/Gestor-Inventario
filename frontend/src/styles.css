@@ -5670,3 +5670,156 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ─── Landing pública: sección pagos/facturas + figura 3D ────────────────── */
+.landing-cobro {
+  padding: 28px;
+}
+
+.landing-cobro-grid {
+  display: grid;
+  gap: 28px;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .landing-cobro-grid {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.landing-cobro-copy h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.25px;
+  color: var(--foreground);
+}
+
+.landing-cobro-copy p {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+
+.landing-cobro-steps {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.landing-cobro-steps li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+
+.landing-cobro-steps li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.landing-cobro-visual {
+  display: grid;
+  place-items: center;
+}
+
+.landing-cobro-flow {
+  margin-top: 26px;
+  display: grid;
+  gap: 16px;
+}
+
+.landing-cobro-card {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.landing-cobro-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.landing-cobro-card-head strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.landing-cobro-card-monto {
+  margin-top: 12px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.landing-cobro-card-foot {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* ─── Landing pública: figura 3D animada ─────────────────────────────────── */
+.landing-3d-scene {
+  perspective: 1200px;
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+}
+
+.landing-3d-figure {
+  position: relative;
+  width: 280px;
+  height: 180px;
+  transform-style: preserve-3d;
+  animation: landing3dSpin 16s linear infinite;
+}
+
+@keyframes landing3dSpin {
+  from {
+    transform: rotateX(-16deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(-16deg) rotateY(360deg);
+  }
+}
+
+.landing-3d-card {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1d4ed8, #06b6d4);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  box-shadow: 0 30px 60px -20px rgba(59, 130, 246, 0.5);
+}
+
+.landing-3d-glow {
+  position: absolute;
+  width: 340px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.35), transparent 70%);
+  filter: blur(30px);
+}
