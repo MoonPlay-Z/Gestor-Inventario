@@ -27,6 +27,7 @@ import { Route as GananciasRouteImport } from './routes/ganancias'
 import { Route as GananciasReportRouteImport } from './routes/ganancias-report'
 import { Route as InicioRouteImport } from './routes/inicio'
 import { Route as InventarioRouteImport } from './routes/inventario'
+import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MovimientosRouteImport } from './routes/movimientos'
 import { Route as PagosAnuladosRouteImport } from './routes/pagos-anulados'
@@ -135,6 +136,11 @@ const InicioRoute = InicioRouteImport.update({
 const InventarioRoute = InventarioRouteImport.update({
   id: '/inventario',
   path: '/inventario',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LandingRoute = LandingRouteImport.update({
+  id: '/landing',
+  path: '/landing',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/ganancias-report': typeof GananciasReportRoute
   '/inicio': typeof InicioRoute
   '/inventario': typeof InventarioRoute
+  '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/movimientos': typeof MovimientosRoute
   '/pagos-anulados': typeof PagosAnuladosRoute
@@ -291,6 +298,7 @@ export interface FileRoutesByTo {
   '/ganancias-report': typeof GananciasReportRoute
   '/inicio': typeof InicioRoute
   '/inventario': typeof InventarioRoute
+  '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/movimientos': typeof MovimientosRoute
   '/pagos-anulados': typeof PagosAnuladosRoute
@@ -331,6 +339,7 @@ export interface FileRoutesById {
   '/ganancias-report': typeof GananciasReportRoute
   '/inicio': typeof InicioRoute
   '/inventario': typeof InventarioRoute
+  '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/movimientos': typeof MovimientosRoute
   '/pagos-anulados': typeof PagosAnuladosRoute
@@ -372,6 +381,7 @@ export interface FileRouteTypes {
     | '/ganancias-report'
     | '/inicio'
     | '/inventario'
+    | '/landing'
     | '/login'
     | '/movimientos'
     | '/pagos-anulados'
@@ -411,6 +421,7 @@ export interface FileRouteTypes {
     | '/ganancias-report'
     | '/inicio'
     | '/inventario'
+    | '/landing'
     | '/login'
     | '/movimientos'
     | '/pagos-anulados'
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/ganancias-report'
     | '/inicio'
     | '/inventario'
+    | '/landing'
     | '/login'
     | '/movimientos'
     | '/pagos-anulados'
@@ -490,6 +502,7 @@ export interface RootRouteChildren {
   GananciasReportRoute: typeof GananciasReportRoute
   InicioRoute: typeof InicioRoute
   InventarioRoute: typeof InventarioRoute
+  LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
   MovimientosRoute: typeof MovimientosRoute
   PagosAnuladosRoute: typeof PagosAnuladosRoute
@@ -637,6 +650,13 @@ declare module '@tanstack/react-router' {
       path: '/inventario'
       fullPath: '/inventario'
       preLoaderRoute: typeof InventarioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/landing': {
+      id: '/landing'
+      path: '/landing'
+      fullPath: '/landing'
+      preLoaderRoute: typeof LandingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -794,6 +814,7 @@ const rootRouteChildren: RootRouteChildren = {
   GananciasReportRoute: GananciasReportRoute,
   InicioRoute: InicioRoute,
   InventarioRoute: InventarioRoute,
+  LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,
   MovimientosRoute: MovimientosRoute,
   PagosAnuladosRoute: PagosAnuladosRoute,

@@ -12,6 +12,7 @@ export const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   '/registro',
   '/pagos-saas',
   '/blog',
+  '/landing',
   '/descargar',
   '/privacidad',
   '/terminos',

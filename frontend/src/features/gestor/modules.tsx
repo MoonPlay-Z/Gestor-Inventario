@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   ArrowRight,
   Plus,
   Download,
@@ -39,6 +40,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Heading, Empty, ConnectionNotice, UnavailableDialog, Stat, Status } from "./ui";
+import { BLOG_ARTICLES, getBlogArticle } from "./blog-content";
 import { ROLES, useRole } from "./roles";
 import {
   API,
@@ -3541,7 +3543,81 @@ export function AuthPage({
     </div>
   );
 }
-export function PublicContent({ title }: { title: string }) {
+export function PublicContent({
+  title,
+  kind,
+  slug,
+}: {
+  title: string;
+  kind?: "blog" | "article";
+  slug?: string;
+}) {
+  if (kind === "article") {
+    const article = getBlogArticle(slug ?? "");
+    if (article) {
+      return (
+        <>
+          <Heading title={article.title} description={article.subtitle} />
+          <section className="panel">
+            <article className="p-6 grid content-start gap-5">
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span className="badge neutral">{article.category}</span>
+                <span>{fechaLegible(article.date)}</span>
+              </div>
+              {article.content.map((paragraph, index) => (
+                <p key={index} className="text-sm leading-relaxed text-foreground/90">
+                  {paragraph}
+                </p>
+              ))}
+              <div>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to="/blog/$slug" params={{ slug: article.slug }}>
+                    <ArrowLeft /> Volver a las noticias
+                  </Link>
+                </Button>
+              </div>
+            </article>
+          </section>
+        </>
+      );
+    }
+  }
+
+  if (kind === "blog") {
+    return (
+      <>
+        <Heading
+          title={title}
+          description="Novedades y análisis de WindyTech POS para emprendedores y PyMEs."
+        />
+        <section className="panel">
+          <div className="p-6 grid content-start gap-4">
+            {BLOG_ARTICLES.map((article) => (
+              <Link
+                key={article.slug}
+                to="/blog/$slug"
+                params={{ slug: article.slug }}
+                className="group flex items-start justify-between gap-4 rounded-xl border border-border bg-background p-5 transition-colors hover:border-primary/50"
+              >
+                <div className="grid content-start gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="badge neutral">{article.category}</span>
+                    <span className="text-xs text-muted-foreground">{fechaLegible(article.date)}</span>
+                  </div>
+                  <h2 className="font-display text-lg font-semibold leading-snug text-foreground">
+                    {article.title}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">{article.subtitle}</p>
+                </div>
+                <ArrowRight className="mt-1 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </>
+    );
+  }
+
   return (
     <>
       <Heading title={title} description="WindyTech POS" />

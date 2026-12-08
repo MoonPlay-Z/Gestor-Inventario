@@ -115,6 +115,31 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "icon", type: "image/png", href: "/branding/favicon.png" },
     ],
+    scripts: [
+      {
+        content: JSON.stringify({
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": "https://windytech.store/#org",
+              name: "WindyTech POS",
+              url: "https://windytech.store",
+              logo: { "@type": "ImageObject", url: "https://windytech.store/branding/favicon.png" },
+              description: "Ventas, inventario y gestión para empresas de Venezuela.",
+            },
+            {
+              "@type": "SoftwareApplication",
+              name: "WindyTech POS",
+              applicationCategory: "BusinessApplication",
+              operatingSystem: "Web",
+              description: "Ventas, inventario y gestión para empresas de Venezuela.",
+              url: "https://windytech.store",
+            },
+          ],
+        }),
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,

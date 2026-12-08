@@ -12,3 +12,13 @@
   to = "https://gestor-inventario-qamm.onrender.com/api/:splat"
   status = 200
   force = true
+
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/sitemap.xml"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
