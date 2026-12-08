@@ -13,6 +13,13 @@
   status = 200
   force = true
 
+# Portada principal: la landing 3D se sirve en "/" (force para ganar al index.html estático).
+[[redirects]]
+  from = "/"
+  to = "/landing-admin.html"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/sitemap.xml"
   to = "/sitemap.xml"
